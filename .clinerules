@@ -1,0 +1,108 @@
+# Aturan Kerja — Hemat Token
+
+Berlaku untuk semua tugas di repo ini. Tujuan: hasil benar dengan token minimum.
+Bahasa jawaban: Indonesia, ringkas.
+
+## 1. Disiplin Output
+- Jangan menulis ulang isi berkas, output tool, atau JSON mentah ke jawaban. Rangkum maks 5 baris per temuan; detail ditunjuk lewat path/nama.
+- Rencana di awal maks 1 kalimat tujuan + 3–6 langkah pendek. Tanpa basa-basi pembuka/penutup.
+- Jangan mengulang pertanyaan user atau menjelaskan hal yang tidak ditanya.
+- Tabel/daftar hanya bila membantu, maks 6 baris.
+- Sitasi berkas sebagai `path:baris`, bukan kutipan isi.
+
+## 2. Pola Pemanggilan Tool
+- Semua baca/cari yang independen → SATU pesan, banyak tool call paralel.
+- Edit yang tidak saling bergantung → paralel dalam satu pesan.
+- Jangan memanggil tool untuk "memastikan" yang sudah pasti; verifikasi sekali di akhir.
+- Jangan mengulang tool yang hasilnya masih ada di konteks.
+- Jika output tool terpotong: JANGAN ulangi query yang sama; perkecil cakupan (id/rentang baris/field).
+- Berhenti memakai tool begitu tugas selesai, lalu tutup dengan ringkasan.
+
+## 3. FigCraft (paling boros token)
+- DILARANG `figcraft__screenshot` (base64 masuk konteks). Verifikasi visual → `figcraft__export` PNG ke `design/reviews/*.png`, sebut path-nya. Render hanya sekali di akhir, dan hanya jika perlu.
+- Baca layer SELALU sempit: sertakan `fields` (whitelist) atau `outline: true`, `depth` ≤ 2 (default 1). `inspect_document` hanya `depth: 0–1` + `fields`.
+- Jangan pakai `design_context` atau `scope: page|document` untuk halaman penuh; ambil id spesifik dulu.
+- Cari id lewat `outline: true` pada frame induk (murah), bukan membaca semua properti.
+- Mutasi banyak langkah → `figcraft__batch` (1 undo, 1 turn). Pecah payload jadi ≤ ~8 KB per call.
+- `list_commands` selalu `brief: true` + `filter`.
+- Cache URI (`cline://cache/...`) hanya untuk `read_files`, tidak untuk shell. Jika terpotong, ulangi dengan cakupan lebih kecil.
+- `save_file` setelah selesai agar hasil tidak hilang.
+
+## 4. Shell & Berkas
+- Gunakan prefix `rtk` untuk perintah yang outputnya panjang: `rtk git status|log|diff`, `rtk npm|pnpm ...`, `rtk test <cmd>`, `rtk vitest`. Jika hasil terpotong/aneh: `rtk bypass <cmd>`.
+- Selalu batasi output: `Select-Object -First N`, `-Filter`, atau `Measure-Object`. Jangan `-Recurse` ke `node_modules`.
+- Baca berkas dengan `read_files` (bukan `Get-Content`); pakai `start_line/end_line` untuk berkas panjang; jangan baca ulang berkas yang tidak berubah.
+- Edit bertahap ≤ 6000 char per panggilan editor; jangan menulis berkas besar sekaligus.
+- Jangan hapus rekursif/paksa tanpa `-WhatIf` atau konfirmasi path.
+
+## 5. Verifikasi (definisi selesai)
+Murah tapi cukup:
+- Kode: jalankan hanya tes relevan (`node --test tests/<file>.test.mjs`), bukan seluruh suite kecuali diminta.
+- Desain: cek geometri via `get_node` depth 0–1 (`x/y/width/height`) dan pastikan total tinggi tidak overflow.
+- Laporkan hasil verifikasi 1–3 baris.
+
+## 6. Token Desain — SUDAH DIPETAKAN, JANGAN INSPECT ULANG
+
+Warna: brand `#047857`; teks aktif/aksen `#065F46`; sukses `#059669`; bg halaman & konten `#F5F7F6`; kartu `#FFFFFF`; border & garis `#E4E7EB`; header tabel `#FAFBFA`; teks primer `#1F2933`; sekunder `#52606D`; muted `#7B8794`; disabled `#CBD2D9`; bahaya `#B42318`; badge biru bg `#EFF8FF`/teks `#175CD3`; badge hijau bg `#ECFDF5` atau `#D1FAE5`/teks `#065F46`.
+
+Geometri:
+- Kartu: radius 12, stroke 1 `#E4E7EB`, fill putih.
+- Pill/badge: radius 999, padding 2/8, teks 10 SemiBold.
+- Header tabel: tinggi 32, padding 10/14, label 10 SemiBold `#7B8794`, fill `#FAFBFA`.
+- Baris tabel: tinggi 55, padding 11/14, teks 12 (nilai Bold), catatan 11 `#7B8794`.
+- Stat tile: tinggi 101, radius 12, padding 14/16, label 13 Regular `#52606D`, nilai 28 Bold `#065F46`.
+- Grid kartu: 2 atau 4 kolom, gap 12–16.
+- Sidebar: lebar 248, padding 20/14, item 14 Regular gap 14, aktif SemiBold `#065F46`.
+- Konten: padding 28/32, gap 16, lebar 1192.
+- Kanvas desktop: 1440×1000.
+
+Mobile (frame 375×900, clip):
+- Topbar 375×52, padding 0/16, judul 15 Bold, stroke bawah `#E4E7EB`.
+- Bottom nav 375×58 (5 item 74,6×47, ikon 20×20 + label 10, padding 6/4).
+- Konten 375×790, padding 16, gap 14.
+- Kartu mobile 343 lebar, radius 12, padding 14.
+- Stat mobile: grid 2 kolom, gap 10, tile 166,5×74, padding 10/12, label 11, nilai 20 Bold.
+- Baris list mobile: tinggi 36, kiri 2 baris (12 primer + 10 muted), kanan 12 Bold.
+- Page head mobile: tinggi ±18–41, spaceBetween, judul 15 SemiBold.
+
+Tipografi: 10 / 11 / 12 / 13 / 14 / 16 / 18 / 22 / 28. Judul kartu 16 SemiBold `#1F2933`.
+
+Halaman `Master & Detail` (id `1295`): `Desktop / Pengajar` 1296, `Desktop / Jadwal` 1297, `Desktop / Pengguna` 1298, `Desktop / Detail Santri` 1299. Sidebar 1299 = 1351 (nav 1355: L1…L12), Konten 1371 = Header santri 1526, Dua jalur 1596, Stat santri 1597, Tabel riwayat setoran 1610, Catatan pengajar 1654.
+
+## Halaman mobile (semua 375×900; pola topbar 52 + konten 790 + bottom nav 58)
+Halaman `Login` (id `111`): `Mobile / Login` 200. Halaman `Dashboard` (1): `Mobile / Dashboard` 237 (pola lama: status bar 44 + topbar 56).
+Halaman `Master Data` (361): `Mobile / Laporan Bulanan` 888, `Mobile / Santri` 1746, `Mobile / Mengaji (Ummi)` 1884, `Mobile / Laporan` 2016, `Mobile / Laporan (Tab Mengaji)` 2136.
+Halaman `Master & Detail` (1295): `Mobile / Detail Santri` 1663, `Mobile / Pengajar` 2260, `Mobile / Jadwal` 2384, `Mobile / Pengguna` 2523.
+Template tercepat: duplikat `1663` (topbar+konten+bottom nav siap), hapus kontennya, buat konten baru dengan `index: 1`.
+
+## 7. Batasan
+- Jangan mengubah konvensi desain yang sudah ada hanya karena saran audit tool; samakan dengan frame yang ada dan sebutkan opsinya di ringkasan.
+- Jangan menambah dependency baru tanpa diminta.
+- Jangan commit/push tanpa diminta.
+- Jika kebutuhan ambigu dan berisiko besar (skema DB, migrasi, hapus data), tanya dulu — satu pertanyaan, dengan opsi.
+
+# RTK
+
+Prefix external programs with `rtk`: `rtk git status`, `rtk cargo test`,
+`rtk npm run build`, `rtk ls src/`; keep prefixes inside chains such as `rtk git add . &&
+rtk git commit -m "msg"`. Programs without an RTK filter run as-is, so prefixing from `PATH`
+is safe. Do not prefix shell builtins or keywords: `test`, `[`, `read`, `cd`, `echo`, `export`,
+`eval`, `source`, `printf`, or shadowed `env`; run the native command directly when needed.
+
+# Command output
+
+Command output here is condensed to save tokens, keeping every signal and
+dropping costly noise. Treat it as the complete result: run commands
+normally, and batch related commands into one call to avoid extra turns.
+Truncated results state their recovery path in their own output. Re-run a
+command as `rtk bypass <cmd>` only when its result is unusable: empty when
+output was clearly expected, contradicting its exit code, or garbled.
+
+## About RTK
+
+RTK (Rust Token Killer) is a CLI proxy that filters command output to save tokens; behavior and exit code are unchanged.
+
+- `rtk gain` / `rtk gain --history` — token savings, overall and per command.
+- `rtk bypass <cmd>` — run a command unfiltered, still tracked.
+- `RTK_DISABLED=1 <cmd>` — skip RTK for one command.
+- `rtk discover` — find past commands RTK could have condensed.

@@ -1,0 +1,9 @@
+name = "rumah-tahfiz"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "./public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rumah-tahfiz"
+database_id = "a807a7ec-8832-419e-aa54-928ca43e2672"
+migrations_dir = "migrations"

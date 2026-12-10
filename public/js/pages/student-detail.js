@@ -1,0 +1,146 @@
+// Profil santri: biodata, wali, halaqah saat ini, riwayat penempatan, saudara. Aksi ubah/status/hapus hanya untuk admin.
+import { api, apiDownload, ApiError } from '../api.js';
+import { can } from '../store.js';
+import { h, icon, mount, badge, confirmDialog, errorState, openModal, toast, withBusy, field, skeletonRows } from '../ui.js';
+import { fmtDate, todayJakarta, STATUS_LABEL as ATT_LABEL } from '../format.js';
+import { STATUS_BADGE, STATUS_LABEL, openStudentForm } from './student-form.js';
+import { progressView, targetText, PERIOD_LABEL } from './targets.js';
+
+const GENDER = { L: 'Laki-laki', P: 'Perempuan' };
+function memorizationCard(studentId) {
+  const host = h('div', {}, skeletonRows(2));
+  api('GET', `/progress/students/${studentId}`).then((p) => {
+    const m = p.memorized;
+    const stat = (value, label) => h('div', { class: 's' }, h('b', {}, value), h('span', {}, label));
+    mount(host,
+      h('div', { class: 'mem-stats' },
+        stat(String(m.ayat), 'ayat dihafal'), stat(`${String(m.percent_of_quran).replace('.', ',')}%`, "dari Al-Qur'an"),
+        stat(String(m.juz).replace('.', ','), 'juz'), stat(String(m.surah_complete), 'surah tuntas')),
+      p.last_ziyadah ? h('p', { class: 'muted' }, `Ziyadah terakhir: ${p.last_ziyadah.surah_name} ${p.last_ziyadah.ayah_start}–${p.last_ziyadah.ayah_end} (${fmtDate(p.last_ziyadah.record_date)})`) : h('p', { class: 'muted' }, 'Belum ada catatan ziyadah.'),
+      p.targets.length ? h('div', { class: 'target-list' }, p.targets.map((t) => h('div', { class: 'target-item' }, h('div', { class: 'strong' }, `Target ${PERIOD_LABEL[t.period_type].toLowerCase()}: ${targetText(t)}`), progressView(t.progress)))) : null,
+      h('p', { class: 'muted' }, `30 hari terakhir: ${p.last_30_days.ziyadah} ziyadah · ${p.last_30_days.murajaah} murajaah · ${p.last_30_days.tasmi} tasmi'`));
+  }).catch((e) => mount(host, h('p', { class: 'muted' }, e.message)));
+  return h('section', { class: 'card' }, h('div', { class: 'card-title' }, h('h2', {}, 'Hafalan')), host);
+}
+
+function attendanceCard(studentId) {
+  const host = h('div', {}, skeletonRows(2));
+  api('GET', `/attendance/students/${studentId}?limit=8`).then(({ summary, items }) => {
+    if (!summary.total) return mount(host, h('p', { class: 'muted' }, 'Belum ada absensi tercatat.'));
+    mount(host,
+      h('p', {}, h('b', {}, `${summary.present_percent}%`), h('span', { class: 'muted' }, ` hadir dari ${summary.total} sesi`)),
+      h('p', { class: 'muted' }, ['hadir', 'terlambat', 'izin', 'sakit', 'alpa'].map((k) => `${ATT_LABEL[k]} ${summary[k]}`).join(' · ')),
+      h('ul', { class: 'att-hist' }, items.map((r) => h('li', {}, h('span', {}, fmtDate(r.session_date)), h('span', {}, `${ATT_LABEL[r.status]}${r.note ? ` · ${r.note}` : ''}`)))));
+  }).catch((e) => mount(host, h('p', { class: 'muted' }, e.message)));
+  return h('section', { class: 'card' }, h('div', { class: 'card-title' }, h('h2', {}, 'Kehadiran')), host);
+}
+
+const kv = (label, value) => h('div', {}, h('span', { class: 'muted' }, label), h('b', {}, value || '—'));
+
+function phoneNode(phone) {
+  if (!phone) return '—';
+  return h('a', { class: 'link', href: `tel:${phone.replace(/[^\d+]/g, '')}` }, phone);
+}
+
+function openStatusDialog(student, onDone) {
+  openModal('Ubah status santri', ({ close }) => {
+    const status = field({ label: 'Status', name: 'status', options: Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label })), value: student.status });
+    const err = h('div', { class: 'form-error', role: 'alert' });
+    const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Simpan status');
+    const note = h('p', { class: 'muted' }, 'Santri nonaktif atau lulus otomatis keluar dari halaqah. Riwayat presensi dan hafalan tetap tersimpan, dan status dapat dikembalikan kapan saja.');
+    const form = h('form', { class: 'form', novalidate: true }, status.el, note, err,
+      h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), submit));
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      err.textContent = '';
+      if (status.input.value === student.status) return close();
+      await withBusy(submit, async () => {
+        try {
+          await api('PATCH', `/students/${student.id}`, { status: status.input.value });
+          toast('Status santri diperbarui', 'success');
+          close();
+          onDone();
+        } catch (e2) { err.textContent = e2.message; }
+      });
+    });
+    return form;
+  });
+}
+
+export async function renderDetail(view, { param, navigate }) {
+  const holder = h('div', {}, skeletonRows(4));
+  view.append(holder);
+  const canWrite = can('students:write');
+
+  async function load() {
+    holder.replaceChildren(skeletonRows(4));
+    let s;
+    try { s = await api('GET', `/students/${param}`); } catch (e) {
+      if (e instanceof ApiError && e.status === 404) {
+        holder.replaceChildren(errorState('Santri tidak ditemukan atau Anda tidak memiliki akses.', () => navigate('/students')));
+      } else holder.replaceChildren(errorState(e.message, load));
+      return;
+    }
+
+    async function edit() {
+      let groups = [];
+      try { groups = (await api('GET', '/groups?page_size=100')).items; } catch (e) { return toast(e.message, 'error'); }
+      openStudentForm({ student: s, groups, onDone: load });
+    }
+    async function remove() {
+      const ok = await confirmDialog({
+        title: 'Hapus santri?',
+        message: `${s.full_name} akan dihapus dari daftar dan dikeluarkan dari halaqah. Data riwayat tetap tersimpan di sistem. Jika hanya berhenti belajar, gunakan "Ubah status" agar mudah dikembalikan.`,
+        confirmText: 'Hapus santri', danger: true,
+      });
+      if (!ok) return;
+      try { await api('DELETE', `/students/${s.id}`); toast('Santri dihapus', 'success'); navigate('/students'); } catch (e) { toast(e.message, 'error'); }
+    }
+
+    holder.replaceChildren(
+      h('a', { class: 'back-link', href: '#/students' }, icon('chevronLeft', 16), 'Daftar santri'),
+      h('div', { class: 'page-head' },
+        h('div', {},
+          h('div', { class: 'title-row' }, h('h1', {}, s.full_name), badge(STATUS_LABEL[s.status], STATUS_BADGE[s.status])),
+          h('p', { class: 'muted' }, `NIS ${s.nis}`)),
+        (canWrite || can('reports:export')) ? h('div', { class: 'page-actions' },
+          can('reports:export') ? h('button', { class: 'btn btn-secondary btn-sm', type: 'button', 'data-action': 'rapor', onclick: async (e) => { try { await withBusy(e.currentTarget, () => apiDownload(`/reports/students/${s.id}?format=pdf&from=${todayJakarta().slice(0, 7)}-01`, 'rapor.pdf')); } catch (err) { toast(err.message, 'error'); } } }, icon('download', 16), 'Unduh rapor') : null,
+          canWrite ? [
+
+          h('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: edit }, 'Ubah'),
+          h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => openStatusDialog(s, load) }, 'Ubah status'),
+          h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: remove }, 'Hapus')] : null) : null),
+      h('div', { class: 'detail-grid' },
+        h('section', { class: 'card' }, h('div', { class: 'card-title' }, h('h2', {}, 'Biodata')),
+          h('div', { class: 'kv' },
+            kv('Jenis kelamin', GENDER[s.gender]),
+            kv('Tempat lahir', s.birth_place),
+            kv('Tanggal lahir', s.birth_date ? fmtDate(s.birth_date) : null),
+            kv('Alamat', s.address),
+            kv('Mulai belajar', s.start_date ? fmtDate(s.start_date) : null),
+            kv('Catatan khusus', s.notes))),
+        h('section', { class: 'card' }, h('div', { class: 'card-title' }, h('h2', {}, 'Orang tua/wali')),
+          h('div', { class: 'kv' },
+            kv('Nama', s.guardian_name),
+            kv('Hubungan', s.guardian_relationship),
+            h('div', {}, h('span', { class: 'muted' }, 'Nomor HP'), h('b', {}, phoneNode(s.guardian_phone))),
+            ...(s.siblings.length ? [h('div', {}, h('span', { class: 'muted' }, 'Saudara'),
+              h('b', {}, s.siblings.map((x, i) => [i ? ', ' : '', h('a', { class: 'link', href: `#/students/${x.id}` }, x.full_name)])))] : []))),
+        h('section', { class: 'card' }, h('div', { class: 'card-title' }, h('h2', {}, 'Halaqah saat ini')),
+          s.group_id
+            ? h('div', { class: 'kv' },
+              h('div', {}, h('span', { class: 'muted' }, 'Kelompok'), h('b', {}, h('a', { class: 'link', href: `#/groups/${s.group_id}` }, s.group_name))),
+              kv('Ustaz/Ustazah', s.teacher_name),
+              kv('Sejak', fmtDate(s.group_since)))
+            : h('p', { class: 'muted' }, 'Belum ditempatkan di halaqah.')),
+        can('memorization:read') ? memorizationCard(s.id) : null,
+        can('attendance:read') ? attendanceCard(s.id) : null,
+        h('section', { class: 'card' }, h('div', { class: 'card-title' }, h('h2', {}, 'Riwayat penempatan')),
+          s.assignment_history.length
+            ? h('div', { class: 'kv' }, s.assignment_history.map((a) => h('div', {},
+              h('span', {}, a.group_name || 'Halaqah dihapus'),
+              h('span', { class: 'muted' }, `${fmtDate(a.start_date)} – ${a.end_date ? fmtDate(a.end_date) : 'sekarang'}`))))
+            : h('p', { class: 'muted' }, 'Belum ada riwayat penempatan.'))));
+  }
+  await load();
+}
