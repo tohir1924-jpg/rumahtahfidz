@@ -96,7 +96,7 @@ export function openModal(title, build, { guardDirty = true } = {}) {
     h('div', { class: 'modal-head' },
       h('h2', {}, title),
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Tutup', onclick: requestClose }, icon('x'))),
-    h('div', { class: 'modal-body' }, build({ close, requestClose })),
+    h('div', { class: 'modal-body' }, build({ close, requestClose, markClean: () => { dirty = false; } })),
   );
   dialog.addEventListener('input', () => { dirty = true; });
   dialog.addEventListener('change', () => { dirty = true; });
@@ -167,6 +167,36 @@ export function field({ label, name, type = 'text', required = false, value = ''
       input.classList.toggle('invalid', !!msg);
       input.setAttribute('aria-invalid', msg ? 'true' : 'false');
     },
+  };
+}
+
+
+// Pilihan singkat sebagai segmented control (tombol radio 44px), antarmuka sama seperti field().
+export function segmentedField({ label, name, options, value = '', hint, required = false }) {
+  const input = h('input', { type: 'hidden', name, value });
+  const err = h('div', { class: 'field-error', role: 'alert' });
+  const buttons = options.map((o) => {
+    const b = h('button', { class: 'segment', type: 'button', role: 'radio', 'aria-checked': String(String(o.value) === String(value)) }, o.label);
+    b.addEventListener('click', () => {
+      input.value = o.value;
+      for (const x of buttons) x.setAttribute('aria-checked', String(x === b));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    return b;
+  });
+  const el = h('div', { class: 'field' },
+    h('span', { class: 'field-label' }, label, required ? h('span', { class: 'req' }, ' *') : null),
+    h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': label }, buttons),
+    input,
+    hint ? h('div', { class: 'hint' }, hint) : null,
+    err);
+  return {
+    el, input,
+    setValue(v) {
+      input.value = v;
+      buttons.forEach((b, i) => b.setAttribute('aria-checked', String(String(options[i].value) === String(v))));
+    },
+    setError(msg) { err.textContent = msg || ''; },
   };
 }
 

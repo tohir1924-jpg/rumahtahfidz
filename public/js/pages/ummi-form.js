@@ -1,6 +1,6 @@
 // Formulir catat/koreksi setoran mengaji (Ummi). Validasi final ada di server; di sini hanya petunjuk dan pemetaan pesan galat.
 import { api } from '../api.js';
-import { h, mount, field, applyFieldErrors, withBusy, openModal, toast } from '../ui.js';
+import { h, mount, field, segmentedField, applyFieldErrors, withBusy, openModal, toast } from '../ui.js';
 import { todayJakarta } from '../format.js';
 
 const RESULT = [{ value: 'lanjut', label: 'Lanjut (naik level)' }, { value: 'ulang', label: 'Ulang (belum lancar)' }];
@@ -17,7 +17,7 @@ export async function openUmmiForm({ levels = [], record, onDone }) {
   const [lo, hi] = scale === '1-5' ? [1, 5] : [0, 100];
   const scoreHint = `Skala ${lo}–${hi} (opsional)`;
 
-  openModal(`${editing ? 'Koreksi' : 'Catat'} setoran mengaji`, ({ close, requestClose }) => {
+  openModal(`${editing ? 'Koreksi' : 'Catat'} setoran mengaji`, ({ close, requestClose, markClean }) => {
     const f = {};
     if (!editing) {
       f.group_id = field({ label: 'Halaqah', name: 'group_id', options: [{ value: '', label: 'Pilih halaqah…' }, ...groups.map((g) => ({ value: String(g.id), label: g.name }))] });
@@ -49,25 +49,42 @@ export async function openUmmiForm({ levels = [], record, onDone }) {
     f.score_makhraj = field({ label: 'Makhraj', name: 'score_makhraj', type: 'number', value: record?.score_makhraj ?? '', hint: scoreHint });
     f.score_overall = field({ label: 'Nilai akhir', name: 'score_overall', type: 'number', value: record?.score_overall ?? '', hint: scoreHint });
 
-    f.result = field({
+    // Nilai akhir terhitung dari komponen, bisa ditimpa manual.
+    {
+      const parts = ['score_fluency', 'score_tajwid', 'score_makhraj'];
+      let overallManual = record?.score_overall != null;
+      f.score_overall.input.addEventListener('input', () => { overallManual = f.score_overall.input.value !== ''; });
+      const syncOverall = () => {
+        if (overallManual) return;
+        const vals = parts.map((k) => num(f[k].input.value)).filter((v) => v !== null && !Number.isNaN(v));
+        f.score_overall.input.value = vals.length ? String(Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10) : '';
+      };
+      for (const k of parts) f[k].input.addEventListener('input', syncOverall);
+      const hintEl = f.score_overall.el.querySelector('.hint');
+      if (hintEl) hintEl.textContent = `${scoreHint}. Terhitung otomatis dari rata-rata komponen; bisa ditimpa.`;
+    }
+    f.result = segmentedField({
       label: 'Hasil', name: 'result', options: RESULT, value: record?.result || 'lanjut',
       hint: 'Level naik bila seluruh halaman level itu sudah tercakup.',
     });
     f.notes = field({ label: 'Catatan', name: 'notes', maxlength: 500, value: record?.notes || '' });
     if (editing) f.reason = field({ label: 'Alasan koreksi', name: 'reason', required: true, maxlength: 255, hint: 'Wajib diisi; tercatat di audit.' });
 
-    return submitBlock({ f, close, requestClose, editing, record, onDone });
+    return submitBlock({ f, close, requestClose, markClean, editing, record, onDone });
   });
 }
 
-function submitBlock({ f, close, requestClose, editing, record, onDone }) {
+function submitBlock({ f, close, requestClose, markClean, editing, record, onDone }) {
   const err = h('div', { class: 'form-error', role: 'alert' });
   const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, editing ? 'Simpan koreksi' : 'Simpan setoran');
+  let saveNext = false;
+  const nextBtn = editing ? null : h('button', { class: 'btn btn-secondary', type: 'button' }, 'Simpan & catat berikutnya');
 
   const form = h('form', { class: 'form' },
     ...Object.values(f).map((x) => x.el), err,
-    h('div', { class: 'modal-actions' },
-      h('button', { class: 'btn btn-secondary', type: 'button', onclick: requestClose }, 'Batal'), submit));
+    h('div', { class: 'modal-actions sticky' },
+      h('button', { class: 'btn btn-secondary', type: 'button', onclick: requestClose }, 'Batal'), nextBtn, submit));
+  if (nextBtn) nextBtn.addEventListener('click', () => { saveNext = true; form.requestSubmit(); });
 
   if (!editing) {
     f.group_id.input.addEventListener('change', async () => {
@@ -99,16 +116,30 @@ function submitBlock({ f, close, requestClose, editing, record, onDone }) {
     if (!editing) body.student_id = num(f.student_id.input.value);
     if (editing) body.reason = f.reason.input.value.trim();
 
+    const keepOpen = saveNext && !editing;
+    saveNext = false;
+    if (nextBtn) nextBtn.disabled = true;
     withBusy(submit, async () => {
       try {
         if (editing) await api('PATCH', `/ummi/${record.id}`, body);
         else await api('POST', '/ummi', body);
         toast(editing ? 'Koreksi disimpan' : 'Setoran disimpan', 'success');
-        close(); onDone?.();
+        onDone?.();
+        if (keepOpen) {
+          // Halaqah, tanggal, dan level dipertahankan untuk santri berikutnya.
+          for (const [k, v] of Object.entries(f)) {
+            if (['group_id', 'date', 'level_code'].includes(k)) continue;
+            if (v.setValue) v.setValue('lanjut');
+            else v.input.value = '';
+            v.setError('');
+          }
+          markClean();
+          f.student_id.input.focus();
+        } else close();
       } catch (e) {
         err.textContent = e.message;
         if (e.details) applyFieldErrors(f, e.details);
-      }
+      } finally { if (nextBtn) nextBtn.disabled = false; }
     });
   });
 

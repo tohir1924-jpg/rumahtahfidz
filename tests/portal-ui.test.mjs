@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NAV, visibleNav, defaultPath } from '../public/js/nav.js';
+import { NAV, visibleNav, bottomNav, defaultPath } from '../public/js/nav.js';
 import { PAGES } from '../public/js/pages.js';
 import { ROLE_PERMISSIONS } from '../functions/_lib/permissions.js';
 
@@ -38,4 +38,17 @@ test('portal memfokuskan satu anak dengan pemilih anak (chips)', () => {
   const src = readFileSync(join(root, 'public/js/pages/portal.js'), 'utf8');
   assert.ok(src.includes("class: 'chips'") && src.includes('Pilih anak'), 'tidak ada pemilih anak');
   assert.ok(src.includes("'/portal/dashboard'") && src.includes('/portal/children/'), 'sumber data anak tidak lengkap');
+});
+
+test('bottom nav sadar peran: slot ponsel per peran, wali tanpa menu sisa', () => {
+  const paths = (role) => bottomNav(role, ROLE_PERMISSIONS[role]);
+  assert.deepEqual(paths('teacher').primary.map((n) => n.path), ['/dashboard', '/attendance', '/memorization', '/ummi']);
+  assert.deepEqual(paths('guardian').primary.map((n) => n.path), ['/portal', '/account']);
+  assert.deepEqual(paths('guardian').overflow, []);
+  for (const role of ['admin', 'super_admin']) {
+    assert.deepEqual(paths(role).primary.map((n) => n.path), ['/dashboard', '/attendance', '/students', '/reports']);
+    assert.ok(paths(role).overflow.length > 0);
+  }
+  const icons = NAV.map((n) => n.icon);
+  assert.equal(new Set(icons).size, icons.length, 'ikon menu harus unik');
 });

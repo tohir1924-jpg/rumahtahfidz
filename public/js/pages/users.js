@@ -26,7 +26,7 @@ function userForm({ user, onDone, close }) {
 
   const form = h('form', { class: 'form', novalidate: true },
     present.map((x) => x.el), active, formError,
-    h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), submit));
+    h('div', { class: 'modal-actions sticky' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), submit));
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -65,7 +65,7 @@ function resetForm({ user, close }) {
   const formError = h('div', { class: 'form-error', role: 'alert' });
   const submit = h('button', { class: 'btn btn-danger', type: 'submit' }, 'Reset password');
   const form = h('form', { class: 'form', novalidate: true }, pw.el, formError,
-    h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), submit));
+    h('div', { class: 'modal-actions sticky' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), submit));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     formError.textContent = ''; pw.setError('');

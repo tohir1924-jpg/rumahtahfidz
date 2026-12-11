@@ -42,7 +42,7 @@ async function openTargetForm({ target, onDone }) {
     const formError = h('div', { class: 'form-error', role: 'alert' });
     const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, target ? 'Simpan perubahan' : 'Simpan target');
     const form = h('form', { class: 'form', novalidate: true }, target ? h('p', {}, h('b', {}, target.student_name)) : null, Object.values(f).map((x) => x.el), formError,
-      h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), submit));
+      h('div', { class: 'modal-actions sticky' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), submit));
     if (!target) {
       async function loadStudents() {
         const gid = f.group_id.input.value; const sel = f.student_id.input;

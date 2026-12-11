@@ -232,3 +232,26 @@ textarea.input { min-height: 84px; resize: vertical; }
 .pw-actions { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: flex; gap: 2px; }
 .pw-btn { min-height: 44px; min-width: 44px; padding: 4px 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--em-700); font-size: .8125rem; font-weight: 600; cursor: pointer; }
 .pw-btn:hover { background: var(--bg); }
+
+/* P1: footer modal lengket, segmented control, seksi formulir, ringkasan portal, aksi dashboard */
+.modal-actions.sticky { position: sticky; bottom: -20px; z-index: 2; background: var(--card); border-top: 1px solid var(--line); padding: 12px 0 4px; }
+.field-label { font-weight: 500; font-size: .75rem; color: var(--ink-2); }
+.segmented { display: flex; flex-wrap: wrap; gap: 6px; }
+.segment { flex: 1 1 auto; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); font-size: .8125rem; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.segment[aria-checked="true"] { background: var(--em-700); border-color: var(--em-700); color: #fff; }
+.form-section { border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px; display: flex; flex-direction: column; gap: 14px; margin: 0; }
+.form-section legend { font-weight: 700; font-size: .875rem; color: var(--em-800); padding: 0 6px; }
+.sensitive-tag { font-size: .6875rem; font-weight: 600; color: var(--warn); background: var(--warn-bg); border-radius: var(--r-pill); padding: 2px 8px; margin-left: 6px; }
+.quick-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.quick-actions .btn { flex: 1 1 160px; }
+.filter-field { display: grid; gap: 4px; font-size: .75rem; color: var(--ink-2); font-weight: 500; }
+.stat-link { text-decoration: none; display: block; }
+.stat-link:hover { border-color: var(--em-600); }
+.stat .stat-cta { color: var(--em-700); font-size: .75rem; font-weight: 600; margin-top: 4px; }
+@media (max-width: 699px) { .stat-compact { display: none; } }
+.today-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+@media (min-width: 700px) { .today-grid { grid-template-columns: repeat(4, 1fr); } }
+.section-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.section-nav button { min-height: 44px; }
+.portal-section { scroll-margin-top: 70px; }
+.export-reason { color: var(--ink-2); font-size: .8125rem; margin-top: 6px; }

@@ -40,14 +40,27 @@ export async function render(view) {
 
   function drawTabs() {
     mount(tabsRow, TABS.map(([k, l]) => h('button', { class: `btn ${q.tab === k ? 'btn-primary' : 'btn-secondary'} btn-sm`, type: 'button', role: 'tab', 'aria-selected': String(q.tab === k), 'data-tab': k,
-      onclick: () => { q.tab = k; drawTabs(); studentSel.hidden = k !== 'student'; load(); } }, l)));
+      onclick: () => { q.tab = k; drawTabs(); const w = document.getElementById('student-filter'); if (w) w.hidden = k !== 'student'; load(); } }, l)));
   }
-  function drawExport(enabled) {
-    const dl = (fmt, name) => async (e) => { try { await withBusy(e.currentTarget, () => apiDownload(path(fmt), name)); toast('Berkas diunduh', 'success'); } catch (err) { toast(err.message, 'error'); } };
+  const slug = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  function exportName(fmt) {
+    const period = `${q.from}_sd_${q.to}`;
+    if (q.tab === 'student') {
+      const label = studentSel.selectedOptions[0]?.textContent || '';
+      const name = slug(label.replace(/\s*\([^)]*\)\s*$/, '')) || q.student_id;
+      return `rapor-${name}-${period}.${fmt}`;
+    }
+    return `laporan-${q.tab === 'attendance' ? 'kehadiran' : 'hafalan'}-${period}.${fmt}`;
+  }
+  function drawExport(enabled, reason = '') {
+    const dl = (fmt) => async (e) => { try { await withBusy(e.currentTarget, () => apiDownload(path(fmt), exportName(fmt))); toast('Berkas diunduh', 'success'); } catch (err) { toast(err.message, 'error'); } };
     mount(exportBtns,
-      canExport && q.tab !== 'student' ? h('button', { class: 'btn btn-secondary btn-sm', type: 'button', disabled: !enabled, 'data-export': 'xlsx', onclick: dl('xlsx', 'laporan.xlsx') }, icon('download', 16), 'Excel') : null,
-      canExport ? h('button', { class: 'btn btn-secondary btn-sm', type: 'button', disabled: !enabled, 'data-export': 'pdf', onclick: dl('pdf', 'laporan.pdf') }, icon('download', 16), 'PDF') : null,
-      h('button', { class: 'btn btn-secondary btn-sm', type: 'button', disabled: !enabled, onclick: () => window.print() }, 'Cetak'));
+      h('div', { class: 'page-actions' },
+        canExport && q.tab !== 'student' ? h('button', { class: 'btn btn-secondary btn-sm', type: 'button', disabled: !enabled, title: enabled ? '' : reason, 'data-export': 'xlsx', onclick: dl('xlsx') }, icon('download', 16), 'Excel') : null,
+        canExport ? h('button', { class: 'btn btn-secondary btn-sm', type: 'button', disabled: !enabled, title: enabled ? '' : reason, 'data-export': 'pdf', onclick: dl('pdf') }, icon('download', 16), 'PDF') : null,
+        h('button', { class: 'btn btn-secondary btn-sm', type: 'button', disabled: !enabled, title: enabled ? '' : reason, onclick: () => window.print() }, 'Cetak')),
+      !enabled && reason ? h('p', { class: 'export-reason', role: 'status' }, reason) : null,
+      !canExport ? h('p', { class: 'export-reason' }, 'Ekspor Excel/PDF memerlukan izin ekspor laporan; hubungi administrator bila diperlukan.') : null);
   }
 
   const stat = (label, value, sub) => h('div', { class: 'stat' }, h('div', { class: 'stat-label' }, label), h('div', { class: 'stat-value' }, value), sub ? h('div', { class: 'cell-sub' }, sub) : null);
@@ -95,7 +108,7 @@ export async function render(view) {
   async function load() {
     q.from = fromIn.value; q.to = toIn.value; q.group_id = groupSel.value; q.student_id = studentSel.value;
     const n = guard.next();
-    drawExport(false);
+    drawExport(false, q.tab === 'student' && !q.student_id ? 'Pilih santri dulu untuk mengaktifkan ekspor dan cetak.' : 'Menyiapkan laporan…');
     if (q.tab === 'student' && !q.student_id) { mount(results, emptyState('Pilih santri', 'Pilih halaqah lalu santri untuk menampilkan rapor perkembangannya.', 'user')); return; }
     mount(results, skeletonRows(4));
     try {
@@ -103,7 +116,7 @@ export async function render(view) {
       if (!guard.isCurrent(n)) return;
       ({ attendance: showAttendance, memorization: showMemorization, student: showStudent })[q.tab](d);
       drawExport(true);
-    } catch (e) { if (guard.isCurrent(n)) mount(results, errorState(Object.values(e.details || {}).join(' ') || e.message, load)); }
+    } catch (e) { if (guard.isCurrent(n)) { drawExport(false, 'Laporan gagal dimuat; perbaiki filter lalu coba lagi sebelum mengekspor.'); mount(results, errorState(Object.values(e.details || {}).join(' ') || e.message, load)); } }
   }
 
   async function loadStudents() {
@@ -118,9 +131,13 @@ export async function render(view) {
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   view.append(
     h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Laporan'), h('p', { class: 'muted' }, 'Ringkasan kehadiran dan hafalan. Unduh sebagai Excel atau PDF, atau cetak.')), exportBtns),
-    tabsRow, h('div', { class: 'toolbar' }, groupSel, studentSel, fromIn, toIn), presetRow, results);
-  studentSel.hidden = true;
-  drawTabs(); drawExport(false);
+    tabsRow, h('div', { class: 'toolbar' },
+      h('label', { class: 'filter-field' }, 'Halaqah', groupSel),
+      h('label', { class: 'filter-field', id: 'student-filter' }, 'Santri', studentSel),
+      h('label', { class: 'filter-field' }, 'Dari tanggal', fromIn),
+      h('label', { class: 'filter-field' }, 'Sampai tanggal', toIn)), presetRow, results);
+  document.getElementById('student-filter').hidden = true;
+  drawTabs(); drawExport(false, 'Menyiapkan laporan…');
   for (const x of [fromIn, toIn, studentSel]) x.addEventListener('change', load);
   groupSel.addEventListener('change', async () => { if (q.tab === 'student') await loadStudents(); load(); });
   studentSel.addEventListener('focus', () => { if (studentSel.options.length <= 1) loadStudents(); }, { once: true });
@@ -129,6 +146,6 @@ export async function render(view) {
     mount(groupSel, h('option', { value: '' }, 'Semua halaqah'), groups.map((g) => h('option', { value: String(g.id) }, g.name)));
   } catch { /* filter kosong */ }
   await loadStudents();
-  if (params.get('student') && /^\d+$/.test(params.get('student'))) { q.tab = 'student'; drawTabs(); studentSel.hidden = false; studentSel.value = params.get('student'); }
+  if (params.get('student') && /^\d+$/.test(params.get('student'))) { q.tab = 'student'; drawTabs(); document.getElementById('student-filter').hidden = false; studentSel.value = params.get('student'); }
   await load();
 }

@@ -1,7 +1,8 @@
 // Dashboard Fase 2: kartu statistik dan distribusi kehadiran harian dari API (/api/dashboard).
 // Grafik 7 hari, grafik hafalan bulanan, dan daftar "perlu perhatian" dibangun di Fase 6 bersama modul presensi/hafalan.
 import { api } from '../api.js';
-import { h, mount, skeletonCards, errorState, emptyState } from '../ui.js';
+import { h, icon, mount, skeletonCards, errorState, emptyState } from '../ui.js';
+import { can } from '../store.js';
 import { fmtDate, fmtNumber, STATUS_LABEL, todayJakarta } from '../format.js';
 
 const ORDER = ['hadir', 'terlambat', 'izin', 'sakit', 'alpa'];
@@ -11,11 +12,11 @@ const stat = (label, value, sub) =>
 
 function distribution(att) {
   const total = att.total_filled;
-  const bar = h('div', { class: 'stackbar', role: 'img', 'aria-label': 'Distribusi status kehadiran' },
+  const bar = h('div', { class: 'stackbar', role: 'img', 'aria-label': `Distribusi status kehadiran: ${ORDER.map((x) => `${STATUS_LABEL[x]} ${att[x]}`).join(', ')} dari ${total} terisi` },
     total > 0 ? ORDER.filter((s) => att[s] > 0).map((s) => h('div', { class: `seg-${s}`, style: { width: `${(att[s] / total) * 100}%` }, title: `${STATUS_LABEL[s]}: ${att[s]}` })) : null);
   const legend = h('ul', { class: 'legend' }, ORDER.map((s) =>
     h('li', {}, h('span', { class: `dot seg-${s}` }), STATUS_LABEL[s], h('b', {}, fmtNumber(att[s])))));
-  return h('div', {}, total > 0 ? bar : emptyState('Belum ada presensi', 'Belum ada presensi yang tercatat pada tanggal ini.'), total > 0 ? legend : null);
+  return h('div', {}, total > 0 ? bar : emptyState('Belum ada absensi', 'Belum ada absensi yang tercatat pada tanggal ini.'), total > 0 ? legend : null);
 }
 
 export async function render(view) {
@@ -28,8 +29,14 @@ export async function render(view) {
 
   const head = h('div', { class: 'page-head' },
     h('div', {}, h('h1', {}, 'Dashboard'), h('p', { class: 'muted', id: 'dash-sub' }, fmtDate(date))),
-    h('div', { class: 'filters' }, dateInput, groupSelect));
-  view.append(head, body);
+    h('div', { class: 'filters' },
+      h('label', { class: 'filter-field' }, 'Tanggal', dateInput),
+      h('label', { class: 'filter-field' }, 'Halaqah', groupSelect)));
+  const quick = h('div', { class: 'quick-actions' },
+    can('attendance:write') ? h('a', { class: 'btn btn-primary', href: '#/attendance' }, icon('clipboard', 18), 'Catat absensi') : null,
+    can('memorization:write') ? h('a', { class: 'btn btn-secondary', href: '#/memorization' }, icon('star', 18), 'Catat setoran hafalan') : null,
+    can('ummi:write') ? h('a', { class: 'btn btn-secondary', href: '#/ummi' }, icon('book', 18), 'Catat setoran mengaji') : null);
+  view.append(head, quick.children.length ? quick : null, body);
 
   function fillGroups(groups) {
     mount(groupSelect,
@@ -47,16 +54,20 @@ export async function render(view) {
       head.querySelector('#dash-sub').textContent = `${fmtDate(d.date)}${d.scope === 'own' ? ' · halaqah Anda' : ''}`;
       const s = d.stats;
       const a = s.attendance;
+      const compact = (node) => { node.classList.add('stat-compact'); return node; };
+      const attHref = `#/attendance?date=${d.date}${groupId ? `&group_id=${groupId}` : ''}`;
+      const notFilled = h('a', { class: 'stat stat-link', href: attHref, 'aria-label': `Belum diisi ${a.not_filled}. Buka absensi untuk mengisi.` },
+        h('div', { class: 'stat-label' }, 'Belum diisi'),
+        h('div', { class: 'stat-value' }, fmtNumber(a.not_filled)),
+        a.not_filled > 0 ? h('div', { class: 'stat-cta' }, 'Isi absensi →') : h('div', { class: 'stat-sub' }, 'Semua sudah terisi'));
       const cards = [
         stat('Santri aktif', fmtNumber(s.students_active)),
-        s.teachers_active !== null ? stat('Ustaz/Ustazah', fmtNumber(s.teachers_active)) : null,
-        stat('Kelompok halaqah', fmtNumber(s.groups)),
+        s.teachers_active !== null ? compact(stat('Ustaz/Ustazah', fmtNumber(s.teachers_active))) : null,
+        compact(stat('Kelompok halaqah', fmtNumber(s.groups))),
         stat('Hadir', fmtNumber(a.hadir + a.terlambat), a.terlambat ? `termasuk ${a.terlambat} terlambat` : null),
-        stat('Izin', fmtNumber(a.izin)),
-        stat('Sakit', fmtNumber(a.sakit)),
-        stat('Alpa', fmtNumber(a.alpa)),
-        stat('Belum diisi', fmtNumber(a.not_filled)),
-        stat('Persentase kehadiran', a.present_percent === null ? '—' : `${String(a.present_percent).replace('.', ',')}%`, a.present_percent === null ? 'Belum ada data presensi' : null),
+        stat('Tidak hadir', fmtNumber(a.izin + a.sakit + a.alpa), `Izin ${a.izin} · Sakit ${a.sakit} · Alpa ${a.alpa}`),
+        notFilled,
+        stat('Persentase kehadiran', a.present_percent === null ? '—' : `${String(a.present_percent).replace('.', ',')}%`, a.present_percent === null ? 'Belum ada data absensi' : null),
       ].filter(Boolean);
 
       body.replaceChildren(
