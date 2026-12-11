@@ -17,7 +17,7 @@ export async function openUmmiForm({ levels = [], record, onDone }) {
   const [lo, hi] = scale === '1-5' ? [1, 5] : [0, 100];
   const scoreHint = `Skala ${lo}–${hi} (opsional)`;
 
-  openModal(`${editing ? 'Koreksi' : 'Catat'} setoran mengaji`, ({ close }) => {
+  openModal(`${editing ? 'Koreksi' : 'Catat'} setoran mengaji`, ({ close, requestClose }) => {
     const f = {};
     if (!editing) {
       f.group_id = field({ label: 'Halaqah', name: 'group_id', options: [{ value: '', label: 'Pilih halaqah…' }, ...groups.map((g) => ({ value: String(g.id), label: g.name }))] });
@@ -56,18 +56,18 @@ export async function openUmmiForm({ levels = [], record, onDone }) {
     f.notes = field({ label: 'Catatan', name: 'notes', maxlength: 500, value: record?.notes || '' });
     if (editing) f.reason = field({ label: 'Alasan koreksi', name: 'reason', required: true, maxlength: 255, hint: 'Wajib diisi; tercatat di audit.' });
 
-    return submitBlock({ f, close, editing, record, onDone });
+    return submitBlock({ f, close, requestClose, editing, record, onDone });
   });
 }
 
-function submitBlock({ f, close, editing, record, onDone }) {
+function submitBlock({ f, close, requestClose, editing, record, onDone }) {
   const err = h('div', { class: 'form-error', role: 'alert' });
   const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, editing ? 'Simpan koreksi' : 'Simpan setoran');
 
   const form = h('form', { class: 'form' },
     ...Object.values(f).map((x) => x.el), err,
     h('div', { class: 'modal-actions' },
-      h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), submit));
+      h('button', { class: 'btn btn-secondary', type: 'button', onclick: requestClose }, 'Batal'), submit));
 
   if (!editing) {
     f.group_id.input.addEventListener('change', async () => {

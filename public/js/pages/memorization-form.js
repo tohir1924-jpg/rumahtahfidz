@@ -23,7 +23,7 @@ export async function openRecordForm({ kind, record, onDone }) {
   const scoreHint = `Skala ${lo}–${hi}`;
   const editing = !!record;
 
-  openModal(`${editing ? 'Koreksi' : 'Catat'} ${KIND_LABEL[kind]}`, ({ close }) => {
+  openModal(`${editing ? 'Koreksi' : 'Catat'} ${KIND_LABEL[kind]}`, ({ close, requestClose }) => {
     const f = {};
     const scoreField = (name, label) => field({ label: `${label} (opsional)`, name, type: 'number', value: record?.[name] ?? '', hint: scoreHint });
     if (!editing) {
@@ -95,7 +95,7 @@ export async function openRecordForm({ kind, record, onDone }) {
     const form = h('form', { class: 'form', novalidate: true },
       editing ? h('p', {}, h('b', {}, record.student_name), h('span', { class: 'muted' }, ` · NIS ${record.nis}`)) : null,
       ordered, formError,
-      h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), submit));
+      h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: requestClose }, 'Batal'), submit));
     syncSurah(); syncScope();
 
     form.addEventListener('submit', async (e) => {

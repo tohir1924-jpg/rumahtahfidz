@@ -1,6 +1,6 @@
-# Rumah Tahfiz Management System
+# Rumah Tahfidz Management System
 
-Aplikasi web manajemen Rumah Tahfiz (santri, presensi, hafalan, target, laporan). Stack: Cloudflare Pages + Pages Functions + D1, frontend Vanilla JS tanpa build step.
+Aplikasi web manajemen Rumah Tahfidz (santri, presensi, hafalan, target, laporan). Stack: Cloudflare Pages + Pages Functions + D1, frontend Vanilla JS tanpa build step.
 
 Status: modul inti (autentikasi, peran, dashboard, santri, presensi, hafalan, target, mengaji/Ummi, laporan) dan **Portal Wali** (baca-saja) tersedia. Model pembatasan peran: [docs/PERAN_AKSES.md](docs/PERAN_AKSES.md). Rencana dan keputusan arsitektur: [PLAN.md](PLAN.md).
 
@@ -19,8 +19,8 @@ Dev server memakai router API yang sama dengan produksi di atas SQLite (`node:sq
 ### Akun & data demo (uji coba lokal)
 
 ```bash
-npm run seed:demo                        # password default: Rahasia-Demo-2026
-DEMO_PASSWORD='sandi-demo-panjang' npm run seed:demo
+# Password demo wajib dipilih sendiri (minimal 10 karakter); jangan pakai akun demo di produksi.
+DEMO_PASSWORD='pilih-password-lokal-anda' npm run seed:demo
 ```
 
 | Username | Peran | Cakupan |
@@ -43,12 +43,12 @@ npm run test:e2e          # uji browser Chromium (butuh Playwright)
 
 ## Deploy ke Cloudflare (belum diuji di lingkungan pengembangan ini)
 
-1. `wrangler d1 create rumah-tahfiz`, lalu isi `database_id` di `wrangler.toml`.
-2. `wrangler d1 migrations apply rumah-tahfiz --remote`
+1. `wrangler d1 create rumah_tahfiz_db`, lalu isi `database_id` di `wrangler.toml`.
+2. `wrangler d1 migrations apply rumah_tahfiz_db --remote`
 3. Buat Super Admin pertama (cetak SQL lalu jalankan; password dari environment):
    ```bash
    BOOTSTRAP_PASSWORD='...' node scripts/bootstrap-admin.mjs --username admin --name "Nama Anda" > bootstrap.sql
-   wrangler d1 execute rumah-tahfiz --remote --file bootstrap.sql && rm bootstrap.sql
+   wrangler d1 execute rumah_tahfiz_db --remote --file bootstrap.sql && rm bootstrap.sql
    ```
 4. Deploy: `wrangler pages deploy public` (folder `functions/` ikut terdeteksi). Pastikan situs hanya diakses lewat HTTPS.
 5. Uji login, ganti password, dan jalankan `scripts/e2e-browser.mjs` terhadap URL produksi bila memungkinkan.

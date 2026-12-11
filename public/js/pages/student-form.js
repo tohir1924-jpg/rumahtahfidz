@@ -15,7 +15,7 @@ export const groupOptions = (groups, { includeNone = true } = {}) => [
 
 export function openStudentForm({ student, groups, onDone }) {
   const editing = !!student;
-  openModal(editing ? 'Ubah santri' : 'Tambah santri', ({ close }) => {
+  openModal(editing ? 'Ubah santri' : 'Tambah santri', ({ close, requestClose }) => {
     const f = {
       nis: field({ label: 'Nomor induk santri', name: 'nis', required: true, maxlength: 30, value: student?.nis || '' }),
       full_name: field({ label: 'Nama lengkap', name: 'full_name', required: true, maxlength: 100, value: student?.full_name || '' }),
@@ -38,7 +38,7 @@ export function openStudentForm({ student, groups, onDone }) {
     const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, editing ? 'Simpan perubahan' : 'Tambah santri');
     const form = h('form', { class: 'form', novalidate: true },
       present.map(([, v]) => v.el), formError,
-      h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), submit));
+      h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: requestClose }, 'Batal'), submit));
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();

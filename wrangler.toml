@@ -1,9 +1,13 @@
-name = "rumah-tahfiz"
+name = "rumah-tahfidz"
 compatibility_date = "2025-01-01"
 pages_build_output_dir = "./public"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "rumah-tahfiz"
-database_id = "a807a7ec-8832-419e-aa54-928ca43e2672"
+database_name = "rumah_tahfiz_db"
+database_id = "1b2da0dd-0e3e-47fe-802c-bc6dc67129ef"
 migrations_dir = "migrations"
+
+# Preview (pull request) tidak boleh terikat database produksi.
+[env.preview]
+d1_databases = []

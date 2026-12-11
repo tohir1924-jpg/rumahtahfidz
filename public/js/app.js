@@ -3,14 +3,14 @@ import { api, ApiError } from './api.js';
 import { state, setSession, clearSession } from './store.js';
 import { PAGES, parseRoute } from './pages.js';
 import { visibleNav, defaultPath } from './nav.js';
-import { h, icon, toast, field, withBusy, skeletonRows, errorState, openModal } from './ui.js';
+import { h, icon, toast, field, withBusy, skeletonRows, errorState, openModal, hasUnsaved, confirmUnsavedLeave, setUnsavedGuard } from './ui.js';
 import { ROLE_LABEL } from './format.js';
 
 const root = document.getElementById('app');
 let renderToken = 0; // mencegah halaman lama menimpa halaman baru bila respons datang terlambat
 const BOTTOM_SLOTS = 4; // sisanya masuk ke menu "Menu"
 
-const brand = () => h('div', { class: 'brand' }, h('span', { class: 'brand-logo' }, icon('book', 20)), 'Rumah Tahfiz');
+const brand = () => h('div', { class: 'brand' }, h('span', { class: 'brand-logo' }, icon('book', 20)), 'Rumah Tahfidz');
 
 // Inisial untuk avatar (mis. "Ahmad Fauzi" -> "AF")
 function initials(name) {
@@ -42,7 +42,7 @@ function authShell(formNode) {
           h('li', {}, "Setoran ziyadah, murajaah, dan tasmi'"),
           h('li', {}, 'Laporan capaian untuk ustaz dan wali santri'))),
       h('div', { class: 'auth-foot' },
-        h('p', {}, 'Akses khusus ustaz, ustazah, dan administrator.'),
+        h('p', {}, 'Akses khusus ustaz, ustazah, administrator, dan wali santri.'),
         h('p', {}, 'Butuh bantuan? Hubungi administrator yayasan.'))),
     h('main', { class: 'auth-panel' }, formNode));
 }
@@ -89,11 +89,13 @@ function renderLogin() {
     authMark(),
     form,
     h('p', { class: 'auth-note' }, 'Akun dibuat oleh administrator yayasan. Hubungi admin bila akun Anda belum terdaftar.'))));
-  username.input.focus();
+  // Autofokus hanya di perangkat pointer halus; di layar sentuh jangan langsung membuka keyboard.
+  if (window.matchMedia('(pointer: fine)').matches) username.input.focus();
 }
 
 /* ---------- Layout ---------- */
 async function doLogout() {
+  if (!(await confirmUnsavedLeave())) return;
   try { await api('POST', '/auth/logout'); } catch { /* sesi di klien tetap dibersihkan */ }
   clearSession();
   navigate('/');
@@ -135,12 +137,13 @@ function renderShell(base) {
     h('button', { type: 'button', onclick: () => openMenu(items, base) }, icon('menu'), 'Lainnya'));
 
   root.replaceChildren(h('div', { class: 'shell' }, sidebar, h('div', { class: 'main-col' }, topbar, content)), bottom);
-  document.title = `${page.title} · Rumah Tahfiz`;
+  document.title = `${page.title} · Rumah Tahfidz`;
   return content;
 }
 
 /* ---------- Router ---------- */
 async function render() {
+  lastHash = location.hash;
   const token = ++renderToken;
   if (!state.user) return renderLogin();
 
@@ -172,9 +175,24 @@ async function refreshSession() {
   setSession(await api('GET', '/auth/me'));
 }
 
-window.addEventListener('hashchange', render);
+let lastHash = location.hash;
+let restoringHash = false;
+window.addEventListener('hashchange', async () => {
+  if (restoringHash) { restoringHash = false; return; }
+  if (location.hash !== lastHash && hasUnsaved() && !(await confirmUnsavedLeave())) {
+    restoringHash = true;
+    location.hash = lastHash;
+    return;
+  }
+  lastHash = location.hash;
+  render();
+});
+window.addEventListener('beforeunload', (e) => {
+  if (hasUnsaved()) { e.preventDefault(); e.returnValue = ''; }
+});
 window.addEventListener('auth:expired', () => {
   if (!state.user) return;
+  setUnsavedGuard(null);
   clearSession();
   toast('Sesi Anda telah berakhir. Silakan masuk kembali.', 'error');
   render();

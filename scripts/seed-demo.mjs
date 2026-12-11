@@ -1,5 +1,5 @@
 // Akun + data contoh untuk uji coba lokal pada database SQLite dev (.dev/dev.sqlite).
-//   npm run seed:demo                          -> membuat/menyegarkan akun demo + data contoh
+//   DEMO_PASSWORD='...' npm run seed:demo      -> membuat/menyegarkan akun demo + data contoh (password wajib dari environment)
 //   DEMO_PASSWORD='...' npm run seed:demo      -> password lain (minimal 10 karakter)
 //   node scripts/seed-demo.mjs --db .dev/x.sqlite
 // Idempoten: baris yang sudah ada tidak diduplikasi; password akun demo selalu disetel ulang.
@@ -14,7 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const opt = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : undefined; };
 const dbPath = opt('db') || join(here, '..', '.dev', 'dev.sqlite');
-const password = process.env.DEMO_PASSWORD || 'Rahasia-Demo-2026';
+const password = process.env.DEMO_PASSWORD || '';
 
 const fail = (m) => { console.error(`Error: ${m}`); process.exit(1); };
 const policy = checkPasswordPolicy(password);
