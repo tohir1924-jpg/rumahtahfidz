@@ -14,7 +14,7 @@ function userForm({ user, onDone, close }) {
     role: field({ label: 'Peran', name: 'role', required: true, options: ROLE_OPTIONS, value: user?.role || 'teacher', disabled: editing && user.id === state.user.id }),
     email: field({ label: 'Email', name: 'email', type: 'email', maxlength: 120, value: user?.email || '' }),
     phone: field({ label: 'Nomor HP', name: 'phone', type: 'tel', maxlength: 20, value: user?.phone || '' }),
-    password: editing ? null : field({ label: 'Password sementara', name: 'password', type: 'text', required: true, maxlength: 128, autocomplete: 'off', hint: 'Minimal 10 karakter. Pengguna wajib menggantinya saat login pertama.' }),
+    password: editing ? null : field({ label: 'Password sementara', name: 'password', type: 'password', copyable: true, required: true, maxlength: 128, autocomplete: 'off', hint: 'Minimal 10 karakter. Pengguna wajib menggantinya saat login pertama.' }),
   };
   const active = editing
     ? h('label', { class: 'check' },
@@ -61,7 +61,7 @@ function userForm({ user, onDone, close }) {
 }
 
 function resetForm({ user, close }) {
-  const pw = field({ label: 'Password sementara baru', name: 'password', type: 'text', required: true, maxlength: 128, autocomplete: 'off', hint: 'Semua sesi pengguna ini akan dikeluarkan dan ia wajib menggantinya saat login.' });
+  const pw = field({ label: 'Password sementara baru', name: 'password', type: 'password', copyable: true, required: true, maxlength: 128, autocomplete: 'off', hint: 'Semua sesi pengguna ini akan dikeluarkan dan ia wajib menggantinya saat login.' });
   const formError = h('div', { class: 'form-error', role: 'alert' });
   const submit = h('button', { class: 'btn btn-danger', type: 'submit' }, 'Reset password');
   const form = h('form', { class: 'form', novalidate: true }, pw.el, formError,

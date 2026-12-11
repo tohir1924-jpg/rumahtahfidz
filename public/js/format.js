@@ -1,6 +1,6 @@
 export const ROLE_LABEL = {
   super_admin: 'Super Admin',
-  admin: 'Admin Rumah Tahfiz',
+  admin: 'Admin Rumah Tahfidz',
   teacher: 'Ustaz/Ustazah',
   guardian: 'Orang Tua/Wali',
 };

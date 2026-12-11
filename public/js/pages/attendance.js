@@ -2,7 +2,7 @@
 // Semua data dari /api/attendance; server memvalidasi ulang (anggota halaqah, tanggal, duplikat, alasan koreksi).
 import { api, ApiError } from '../api.js';
 import { can } from '../store.js';
-import { h, icon, mount, latest, skeletonRows, emptyState, errorState, openModal, confirmDialog, toast, withBusy, pager } from '../ui.js';
+import { h, icon, mount, latest, skeletonRows, emptyState, errorState, openModal, confirmDialog, toast, withBusy, pager, setUnsavedGuard, confirmUnsavedLeave } from '../ui.js';
 import { fmtDate, todayJakarta, STATUS_LABEL } from '../format.js';
 
 export const STATUS_ORDER = ['hadir', 'izin', 'sakit', 'alpa', 'terlambat'];
@@ -45,8 +45,10 @@ export async function render(view) {
   let choices = new Map(); // student_id -> { status, note }
   let loaded = new Map(); // keadaan tersimpan di server
   let topic = ''; let notes = '';
+  let loadedTopic = ''; let loadedNotes = '';
   const guard = latest();
   const body = h('div', {});
+  setUnsavedGuard(() => dirtyCount() > 0);
   const tabs = h('div', { class: 'chips', role: 'group', 'aria-label': 'Tampilan' });
 
   view.append(
@@ -54,7 +56,7 @@ export async function render(view) {
     tabs, body);
 
   const drawTabs = () => mount(tabs, [['catat', 'Catat absensi'], ['riwayat', 'Riwayat sesi']].map(([k, label]) => {
-    const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': String(q.tab === k), onclick: () => { q.tab = k; drawTabs(); show(); } }, label);
+    const b = h('button', { class: 'chip', type: 'button', 'aria-pressed': String(q.tab === k), onclick: async () => { if (q.tab !== k && !(await confirmUnsavedLeave())) return; q.tab = k; drawTabs(); show(); } }, label);
     return b;
   }));
 
@@ -66,7 +68,8 @@ export async function render(view) {
   }
 
   const dirtyCount = () => {
-    let n = 0;
+    if (!sheet) return 0;
+    let n = (topic !== loadedTopic || notes !== loadedNotes) ? 1 : 0;
     for (const s of sheet.students) {
       const a = choices.get(s.id); const b = loaded.get(s.id);
       if ((a?.status || null) !== (b?.status || null) || ((a?.note || '') !== (b?.note || '') && a?.status)) n += 1;
@@ -118,6 +121,7 @@ export async function render(view) {
       const dirty = dirtyCount();
       barText.textContent = dirty ? `${dirty} perubahan belum disimpan` : 'Tidak ada perubahan';
       saveBtn.disabled = readOnly || set === 0 || dirty === 0;
+      setUnsavedGuard(() => dirtyCount() > 0); // daftar ulang setelah guard sempat dibersihkan konfirmasi
     }
 
     const list = h('ul', { class: 'att-list' }, sheet.students.map((s) => {
@@ -175,6 +179,7 @@ export async function render(view) {
       choices = new Map(); loaded = new Map();
       for (const s of data.students) { if (s.status) { choices.set(s.id, { status: s.status, note: s.note || '' }); loaded.set(s.id, { status: s.status, note: s.note || '' }); } }
       topic = data.session?.topic || ''; notes = data.session?.notes || '';
+      loadedTopic = topic; loadedNotes = notes;
       if (data.needs_schedule) {
         mount(sheetHost, emptyState('Pilih sesi jadwal', `Halaqah ini berjadwal pada hari ${DAYS[data.weekday]}. Pilih sesi di atas untuk mulai mencatat.`, 'calendar'));
       } else if (!data.students.length) {
@@ -189,18 +194,18 @@ export async function render(view) {
   function drawControls() {
     const gSel = h('select', { class: 'input', 'aria-label': 'Halaqah' }, h('option', { value: '' }, 'Pilih halaqah…'), groups.map((g) => h('option', { value: String(g.id) }, g.name)));
     gSel.value = q.groupId;
-    gSel.addEventListener('change', () => { q.groupId = gSel.value; q.scheduleId = ''; drawControls(); go(); });
+    gSel.addEventListener('change', async () => { if (!(await confirmUnsavedLeave())) { gSel.value = q.groupId; return; } q.groupId = gSel.value; q.scheduleId = ''; drawControls(); go(); });
     const dIn = h('input', { class: 'input', type: 'date', max: today, value: q.date, 'aria-label': 'Tanggal' });
-    dIn.addEventListener('change', () => { if (!dIn.value) return; q.date = dIn.value; q.scheduleId = ''; drawControls(); go(); });
+    dIn.addEventListener('change', async () => { if (!dIn.value) return; if (!(await confirmUnsavedLeave())) { dIn.value = q.date; return; } q.date = dIn.value; q.scheduleId = ''; drawControls(); go(); });
     const sch = sheet && String(sheet.group.id) === q.groupId && sheet.date === q.date ? sheet.schedules : [];
     const sSel = h('select', { class: 'input', 'aria-label': 'Sesi jadwal', disabled: !sch.length }, h('option', { value: '' }, sch.length ? 'Pilih sesi…' : 'Sesi umum'),
       sch.map((s) => h('option', { value: String(s.id) }, `${s.start_time}–${s.end_time}${s.subject ? ` · ${s.subject}` : ''}`)));
     sSel.value = q.scheduleId;
-    sSel.addEventListener('change', () => { q.scheduleId = sSel.value; go(); });
+    sSel.addEventListener('change', async () => { if (!(await confirmUnsavedLeave())) { sSel.value = q.scheduleId; return; } q.scheduleId = sSel.value; go(); });
     mount(controls,
       h('div', { class: 'att-controls' },
         h('label', {}, 'Halaqah', gSel), h('label', {}, 'Tanggal', dIn), h('label', {}, 'Sesi', sSel)),
-      q.date !== today ? h('div', { class: 'mt' }, h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => { q.date = today; q.scheduleId = ''; drawControls(); go(); } }, 'Kembali ke hari ini')) : null);
+      q.date !== today ? h('div', { class: 'mt' }, h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: async () => { if (!(await confirmUnsavedLeave())) return; q.date = today; q.scheduleId = ''; drawControls(); go(); } }, 'Kembali ke hari ini')) : null);
   }
 
   async function go() {
@@ -222,7 +227,7 @@ export async function render(view) {
           h('td', { 'data-label': 'Halaqah' }, s.group_name, s.teacher_name ? h('div', { class: 'cell-sub' }, s.teacher_name) : null),
           ...['hadir', 'izin', 'sakit', 'alpa', 'terlambat'].map((k) => h('td', { 'data-label': STATUS_LABEL[k] }, String(s[k] || 0))),
           h('td', { class: 'cell-actions' }, h('button', { class: 'btn btn-secondary btn-sm', type: 'button',
-            onclick: () => { q.tab = 'catat'; q.groupId = String(s.group_id); q.date = s.session_date; q.scheduleId = s.schedule_id ? String(s.schedule_id) : ''; drawTabs(); show(); } }, 'Buka'))))))),
+            onclick: async () => { if (!(await confirmUnsavedLeave())) return; q.tab = 'catat'; q.groupId = String(s.group_id); q.date = s.session_date; q.scheduleId = s.schedule_id ? String(s.schedule_id) : ''; drawTabs(); show(); } }, 'Buka'))))))),
       pager(data, 'sesi', showHistory));
     } catch (e) { mount(host, errorState(e.message, () => showHistory(page))); }
   }

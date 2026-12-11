@@ -60,20 +60,52 @@ export function toast(message, type = 'info') {
   setTimeout(() => el.remove(), type === 'error' ? 6000 : 3500);
 }
 
-export function openModal(title, build) {
+// Guard perubahan belum disimpan untuk halaman (mis. Absensi): fn mengembalikan true bila kotor.
+let unsavedCheck = null;
+export function setUnsavedGuard(fn) { unsavedCheck = fn; }
+export function hasUnsaved() { try { return !!(unsavedCheck && unsavedCheck()); } catch { return false; } }
+export async function confirmUnsavedLeave() {
+  if (!hasUnsaved()) return true;
+  const ok = await confirmDialog({
+    title: 'Perubahan belum disimpan',
+    message: 'Ada perubahan yang belum disimpan. Tinggalkan halaman ini dan buang perubahan tersebut?',
+    confirmText: 'Buang perubahan', cancelText: 'Tetap di sini', danger: true,
+  });
+  if (ok) unsavedCheck = null;
+  return ok;
+}
+
+export function openModal(title, build, { guardDirty = true } = {}) {
   const dialog = h('dialog', { class: 'modal', 'aria-label': title });
+  let dirty = false;
   const close = () => { if (dialog.open) dialog.close(); };
+  // Penutupan yang diminta pengguna (X, klik latar, Esc, tombol Batal) melewati guard;
+  // close() langsung dipakai setelah simpan berhasil.
+  const requestClose = async () => {
+    if (guardDirty && dirty) {
+      const ok = await confirmDialog({
+        title: 'Perubahan belum disimpan',
+        message: 'Isian formulir ini belum disimpan. Tutup dan buang perubahan tersebut?',
+        confirmText: 'Buang perubahan', cancelText: 'Tetap mengisi', danger: true,
+      });
+      if (!ok) return;
+    }
+    close();
+  };
   dialog.append(
     h('div', { class: 'modal-head' },
       h('h2', {}, title),
-      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Tutup', onclick: close }, icon('x'))),
-    h('div', { class: 'modal-body' }, build({ close })),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Tutup', onclick: requestClose }, icon('x'))),
+    h('div', { class: 'modal-body' }, build({ close, requestClose })),
   );
+  dialog.addEventListener('input', () => { dirty = true; });
+  dialog.addEventListener('change', () => { dirty = true; });
   dialog.addEventListener('close', () => dialog.remove());
-  dialog.addEventListener('click', (e) => { if (e.target === dialog) close(); });
+  dialog.addEventListener('cancel', (e) => { e.preventDefault(); requestClose(); });
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) requestClose(); });
   document.body.append(dialog);
   dialog.showModal();
-  return { dialog, close };
+  return { dialog, close, requestClose };
 }
 
 export function confirmDialog({ title, message, confirmText = 'Ya, lanjutkan', cancelText = 'Batal', danger = false }) {
@@ -84,13 +116,13 @@ export function confirmDialog({ title, message, confirmText = 'Ya, lanjutkan', c
         h('p', {}, message),
         h('div', { class: 'modal-actions' },
           h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, cancelText),
-          h('button', { class: `btn ${danger ? 'btn-danger' : 'btn-primary'}`, type: 'button', onclick: () => { result = true; close(); } }, confirmText))));
+          h('button', { class: `btn ${danger ? 'btn-danger' : 'btn-primary'}`, type: 'button', onclick: () => { result = true; close(); } }, confirmText))), { guardDirty: false });
     dialog.addEventListener('close', () => resolve(result));
   });
 }
 
 let fieldSeq = 0;
-export function field({ label, name, type = 'text', required = false, value = '', hint, options, autocomplete, maxlength, placeholder, disabled = false }) {
+export function field({ label, name, type = 'text', required = false, value = '', hint, options, autocomplete, maxlength, placeholder, disabled = false, copyable = false }) {
   const id = `f-${name}-${++fieldSeq}`;
   const input = options
     ? h('select', { id, name, class: 'input', disabled }, options.map((o) => h('option', { value: o.value, selected: String(o.value) === String(value) }, o.label)))
@@ -99,9 +131,33 @@ export function field({ label, name, type = 'text', required = false, value = ''
       : h('input', { id, name, type, class: 'input', required, autocomplete, maxlength, placeholder, value, disabled });
   const err = h('div', { class: 'field-error', id: `${id}-err`, role: 'alert' });
   input.setAttribute('aria-describedby', `${id}-err`);
+  // Password selalu mulai tersembunyi; tombol Lihat/Sembunyi (+ Salin bila diminta) di dalam kotak.
+  let control = input;
+  if (type === 'password' && !options) {
+    const toggle = h('button', { class: 'pw-btn', type: 'button', 'aria-pressed': 'false', 'aria-label': `Tampilkan ${label.toLowerCase()}` }, 'Lihat');
+    toggle.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      toggle.textContent = show ? 'Sembunyi' : 'Lihat';
+      toggle.setAttribute('aria-pressed', String(show));
+      toggle.setAttribute('aria-label', `${show ? 'Sembunyikan' : 'Tampilkan'} ${label.toLowerCase()}`);
+      input.focus();
+    });
+    const actions = [toggle];
+    if (copyable) {
+      const copyBtn = h('button', { class: 'pw-btn', type: 'button', 'aria-label': `Salin ${label.toLowerCase()}` }, 'Salin');
+      copyBtn.addEventListener('click', async () => {
+        if (!input.value) return toast('Belum ada yang bisa disalin.', 'error');
+        try { await navigator.clipboard.writeText(input.value); toast('Password disalin', 'success'); }
+        catch { input.type = 'text'; input.select(); toast('Teks terpilih, salin secara manual.', 'info'); }
+      });
+      actions.push(copyBtn);
+    }
+    control = h('div', { class: `pw-wrap${copyable ? ' has-copy' : ''}` }, input, h('div', { class: 'pw-actions' }, actions));
+  }
   const el = h('div', { class: 'field' },
     h('label', { for: id }, label, required ? h('span', { class: 'req' }, ' *') : null),
-    input,
+    control,
     hint ? h('div', { class: 'hint' }, hint) : null,
     err);
   return {
@@ -185,7 +241,7 @@ export function promptReason({ title, message, confirmText = 'Simpan', danger = 
       });
       setTimeout(() => reason.input.focus(), 0);
       return form;
-    });
+    }, { guardDirty: false });
     dialog.addEventListener('close', () => resolve(result));
   });
 }
