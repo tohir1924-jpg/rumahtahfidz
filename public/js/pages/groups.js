@@ -29,7 +29,7 @@ async function openGroupForm({ group, onDone }) {
     const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, group ? 'Simpan perubahan' : 'Tambah halaqah');
     const form = h('form', { class: 'form', novalidate: true },
       Object.values(f).map((x) => x.el), h('label', { class: 'check' }, active, 'Halaqah aktif'), formError,
-      h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), submit));
+      h('div', { class: 'modal-actions sticky' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), submit));
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       formError.textContent = '';
@@ -89,7 +89,7 @@ function openAddMember({ group, onDone }) {
     }
     search.addEventListener('input', debounce(load));
     load();
-    return h('div', {}, search, note, list, h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Tutup')));
+    return h('div', {}, search, note, list, h('div', { class: 'modal-actions sticky' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Tutup')));
   });
 }
 

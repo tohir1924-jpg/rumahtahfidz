@@ -41,7 +41,7 @@ export async function render(view, { refreshSession, navigate }) {
           h('div', {}, h('span', {}, 'Username'), h('b', {}, state.user.username)),
           h('div', {}, h('span', {}, 'Peran'), h('b', {}, ROLE_LABEL[state.user.role] || state.user.role)))),
       state.user.role === 'guardian'
-        ? h('div', { class: 'banner' }, 'Buka menu "Portal Wali" untuk melihat presensi dan perkembangan hafalan anak Anda.')
+        ? h('div', { class: 'banner' }, 'Buka menu "Portal Wali" untuk melihat absensi dan perkembangan hafalan anak Anda.')
         : null,
       h('section', { class: 'card' }, h('div', { class: 'card-title' }, h('h2', {}, 'Ganti password')), form)));
 }

@@ -34,11 +34,20 @@ export function openStudentForm({ student, groups, onDone }) {
       notes: field({ label: 'Catatan khusus', name: 'notes', type: 'textarea', maxlength: 1000, value: student?.notes || '' }),
     };
     const present = Object.entries(f).filter(([, v]) => v);
+    // Penanda data sensitif: jangan dibagikan ke luar yayasan.
+    for (const k of ['birth_date', 'address', 'guardian_phone', 'notes']) {
+      f[k].el.querySelector('label')?.append(h('span', { class: 'sensitive-tag' }, 'Sensitif'));
+    }
+    const section = (title, keys) => h('fieldset', { class: 'form-section' },
+      h('legend', {}, title), keys.map((k) => f[k]?.el).filter(Boolean));
     const formError = h('div', { class: 'form-error', role: 'alert' });
     const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, editing ? 'Simpan perubahan' : 'Tambah santri');
     const form = h('form', { class: 'form', novalidate: true },
-      present.map(([, v]) => v.el), formError,
-      h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: requestClose }, 'Batal'), submit));
+      section('Biodata santri', ['nis', 'full_name', 'gender', 'birth_place', 'birth_date', 'address']),
+      section('Orang tua/wali', ['guardian_name', 'guardian_relationship', 'guardian_phone']),
+      section('Penempatan', ['start_date', 'group_id', 'status', 'notes']),
+      formError,
+      h('div', { class: 'modal-actions sticky' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: requestClose }, 'Batal'), submit));
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();

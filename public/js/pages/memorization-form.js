@@ -1,6 +1,6 @@
 // Formulir catat/koreksi hafalan (ziyadah, murajaah, tasmi'). Validasi final ada di server; di sini hanya petunjuk dan pemetaan pesan galat.
 import { api, ApiError } from '../api.js';
-import { h, mount, field, applyFieldErrors, withBusy, openModal, toast } from '../ui.js';
+import { h, mount, field, segmentedField, applyFieldErrors, withBusy, openModal, toast } from '../ui.js';
 import { getQuran, surahOptions } from '../quran.js';
 import { todayJakarta } from '../format.js';
 
@@ -23,7 +23,7 @@ export async function openRecordForm({ kind, record, onDone }) {
   const scoreHint = `Skala ${lo}–${hi}`;
   const editing = !!record;
 
-  openModal(`${editing ? 'Koreksi' : 'Catat'} ${KIND_LABEL[kind]}`, ({ close, requestClose }) => {
+  openModal(`${editing ? 'Koreksi' : 'Catat'} ${KIND_LABEL[kind]}`, ({ close, requestClose, markClean }) => {
     const f = {};
     const scoreField = (name, label) => field({ label: `${label} (opsional)`, name, type: 'number', value: record?.[name] ?? '', hint: scoreHint });
     if (!editing) {
@@ -49,15 +49,28 @@ export async function openRecordForm({ kind, record, onDone }) {
     if (kind === 'ziyadah') {
       f.score_fluency = scoreField('score_fluency', 'Kelancaran'); f.score_tajwid = scoreField('score_tajwid', 'Tajwid');
       f.score_makhraj = scoreField('score_makhraj', 'Makhraj'); f.score_overall = scoreField('score_overall', 'Nilai akhir');
-      f.result = field({ label: 'Hasil', name: 'result', options: RESULT, value: record?.result || 'lanjut', hint: 'Hanya "Lanjut" yang dihitung sebagai hafalan baru pada capaian.' });
+      f.result = segmentedField({ label: 'Hasil', name: 'result', options: RESULT, value: record?.result || 'lanjut', hint: 'Hanya "Lanjut" yang dihitung sebagai hafalan baru pada capaian.' });
     } else if (kind === 'murajaah') {
       f.quality_score = scoreField('quality_score', 'Nilai kualitas');
-      f.evaluation = field({ label: 'Evaluasi', name: 'evaluation', options: EVAL, value: record?.evaluation || 'cukup' });
+      f.evaluation = segmentedField({ label: 'Evaluasi', name: 'evaluation', options: EVAL, value: record?.evaluation || 'cukup' });
       f.mistake_notes = field({ label: 'Catatan kesalahan', name: 'mistake_notes', maxlength: 500, value: record?.mistake_notes || '' });
     } else {
       f.error_count = field({ label: 'Jumlah kesalahan (opsional)', name: 'error_count', type: 'number', value: record?.error_count ?? '' });
       f.score = scoreField('score', 'Nilai');
-      f.status = field({ label: 'Status', name: 'status', required: true, options: STATUS, value: record?.status || 'lulus' });
+      f.status = segmentedField({ label: 'Status', name: 'status', required: true, options: STATUS, value: record?.status || 'lulus' });
+    }
+    if (kind === 'ziyadah') {
+      const parts = ['score_fluency', 'score_tajwid', 'score_makhraj'];
+      let overallManual = record?.score_overall != null;
+      f.score_overall.input.addEventListener('input', () => { overallManual = f.score_overall.input.value !== ''; });
+      const syncOverall = () => {
+        if (overallManual) return;
+        const vals = parts.map((k) => num(f[k].input.value)).filter((v) => v !== null && !Number.isNaN(v));
+        f.score_overall.input.value = vals.length ? String(Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10) : '';
+      };
+      for (const k of parts) f[k].input.addEventListener('input', syncOverall);
+      const hintEl = f.score_overall.el.querySelector('.hint');
+      if (hintEl) hintEl.textContent = `${scoreHint}. Terhitung otomatis dari rata-rata komponen; bisa ditimpa.`;
     }
     f.notes = field({ label: 'Catatan (opsional)', name: 'notes', maxlength: 500, value: record?.notes || '' });
     if (editing) f.reason = field({ label: 'Alasan koreksi', name: 'reason', required: true, maxlength: 255, placeholder: 'mis. Salah input nilai', hint: 'Dicatat di log audit.' });
@@ -91,11 +104,14 @@ export async function openRecordForm({ kind, record, onDone }) {
 
     const formError = h('div', { class: 'form-error', role: 'alert' });
     const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, editing ? 'Simpan koreksi' : 'Simpan');
+    let saveNext = false;
+    const nextBtn = editing ? null : h('button', { class: 'btn btn-secondary', type: 'button' }, 'Simpan & catat berikutnya');
     const ordered = Object.entries(f).flatMap(([k, v]) => (k === 'ayah_end' ? [v.el, ayatHint] : [v.el]));
     const form = h('form', { class: 'form', novalidate: true },
       editing ? h('p', {}, h('b', {}, record.student_name), h('span', { class: 'muted' }, ` · NIS ${record.nis}`)) : null,
       ordered, formError,
-      h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: requestClose }, 'Batal'), submit));
+      h('div', { class: 'modal-actions sticky' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: requestClose }, 'Batal'), nextBtn, submit));
+    if (nextBtn) nextBtn.addEventListener('click', () => { saveNext = true; form.requestSubmit(); });
     syncSurah(); syncScope();
 
     form.addEventListener('submit', async (e) => {
@@ -112,15 +128,29 @@ export async function openRecordForm({ kind, record, onDone }) {
         else Object.assign(body, { quality_score: num(val('quality_score')), evaluation: val('evaluation'), mistake_notes: val('mistake_notes') });
       }
       if (editing) body.reason = val('reason'); else body.student_id = num(val('student_id'));
+      const keepOpen = saveNext && !editing;
+      saveNext = false;
+      if (nextBtn) nextBtn.disabled = true;
       await withBusy(submit, async () => {
         try {
           if (editing) await api('PATCH', `/memorization/${kind}/${record.id}`, body); else await api('POST', `/memorization/${kind}`, body);
           toast(editing ? 'Koreksi disimpan' : `${KIND_LABEL[kind]} tersimpan`, 'success');
-          close(); onDone();
+          onDone();
+          if (keepOpen) {
+            // Catat berikutnya: halaqah & tanggal dipertahankan, isian santri dikosongkan.
+            for (const [k, v] of Object.entries(f)) {
+              if (['group_id', 'date', 'scope_type'].includes(k)) continue;
+              if (v.setValue) v.setValue(k === 'result' ? 'lanjut' : k === 'evaluation' ? 'cukup' : 'lulus');
+              else v.input.value = '';
+              v.setError('');
+            }
+            syncSurah(); markClean();
+            f.student_id.input.focus();
+          } else close();
         } catch (err) {
           const matched = err instanceof ApiError && applyFieldErrors(f, err.details);
           if (!matched) formError.textContent = err.message;
-        }
+        } finally { if (nextBtn) nextBtn.disabled = false; }
       });
     });
     return form;

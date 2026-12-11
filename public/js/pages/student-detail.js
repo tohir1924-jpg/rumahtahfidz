@@ -20,7 +20,7 @@ function memorizationCard(studentId) {
       p.targets.length ? h('div', { class: 'target-list' }, p.targets.map((t) => h('div', { class: 'target-item' }, h('div', { class: 'strong' }, `Target ${PERIOD_LABEL[t.period_type].toLowerCase()}: ${targetText(t)}`), progressView(t.progress)))) : null,
       h('p', { class: 'muted' }, `30 hari terakhir: ${p.last_30_days.ziyadah} ziyadah · ${p.last_30_days.murajaah} murajaah · ${p.last_30_days.tasmi} tasmi'`));
   }).catch((e) => mount(host, h('p', { class: 'muted' }, e.message)));
-  return h('section', { class: 'card' }, h('div', { class: 'card-title' }, h('h2', {}, 'Hafalan')), host);
+  return h('section', { class: 'card portal-section', id: 'detail-hafalan' }, h('div', { class: 'card-title' }, h('h2', {}, 'Hafalan')), host);
 }
 
 function attendanceCard(studentId) {
@@ -32,7 +32,7 @@ function attendanceCard(studentId) {
       h('p', { class: 'muted' }, ['hadir', 'terlambat', 'izin', 'sakit', 'alpa'].map((k) => `${ATT_LABEL[k]} ${summary[k]}`).join(' · ')),
       h('ul', { class: 'att-hist' }, items.map((r) => h('li', {}, h('span', {}, fmtDate(r.session_date)), h('span', {}, `${ATT_LABEL[r.status]}${r.note ? ` · ${r.note}` : ''}`)))));
   }).catch((e) => mount(host, h('p', { class: 'muted' }, e.message)));
-  return h('section', { class: 'card' }, h('div', { class: 'card-title' }, h('h2', {}, 'Kehadiran')), host);
+  return h('section', { class: 'card portal-section', id: 'detail-kehadiran' }, h('div', { class: 'card-title' }, h('h2', {}, 'Kehadiran')), host);
 }
 
 const kv = (label, value) => h('div', {}, h('span', { class: 'muted' }, label), h('b', {}, value || '—'));
@@ -47,7 +47,7 @@ function openStatusDialog(student, onDone) {
     const status = field({ label: 'Status', name: 'status', options: Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label })), value: student.status });
     const err = h('div', { class: 'form-error', role: 'alert' });
     const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Simpan status');
-    const note = h('p', { class: 'muted' }, 'Santri nonaktif atau lulus otomatis keluar dari halaqah. Riwayat presensi dan hafalan tetap tersimpan, dan status dapat dikembalikan kapan saja.');
+    const note = h('p', { class: 'muted' }, 'Santri nonaktif atau lulus otomatis keluar dari halaqah. Riwayat absensi dan hafalan tetap tersimpan, dan status dapat dikembalikan kapan saja.');
     const form = h('form', { class: 'form', novalidate: true }, status.el, note, err,
       h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), submit));
     form.addEventListener('submit', async (e) => {
@@ -110,8 +110,14 @@ export async function renderDetail(view, { param, navigate }) {
           h('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: edit }, 'Ubah'),
           h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => openStatusDialog(s, load) }, 'Ubah status'),
           h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: remove }, 'Hapus')] : null) : null),
+      h('nav', { class: 'section-nav', 'aria-label': 'Lompat ke bagian' },
+        [['Biodata', 'detail-biodata'], ['Wali', 'detail-wali'], ['Halaqah', 'detail-halaqah'],
+         ...(can('memorization:read') ? [['Hafalan', 'detail-hafalan']] : []),
+         ...(can('attendance:read') ? [['Kehadiran', 'detail-kehadiran']] : []),
+         ['Riwayat', 'detail-riwayat']]
+          .map(([label, id]) => h('button', { class: 'chip', type: 'button', onclick: () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, label))),
       h('div', { class: 'detail-grid' },
-        h('section', { class: 'card' }, h('div', { class: 'card-title' }, h('h2', {}, 'Biodata')),
+        h('section', { class: 'card portal-section', id: 'detail-biodata' }, h('div', { class: 'card-title' }, h('h2', {}, 'Biodata')),
           h('div', { class: 'kv' },
             kv('Jenis kelamin', GENDER[s.gender]),
             kv('Tempat lahir', s.birth_place),
@@ -119,14 +125,14 @@ export async function renderDetail(view, { param, navigate }) {
             kv('Alamat', s.address),
             kv('Mulai belajar', s.start_date ? fmtDate(s.start_date) : null),
             kv('Catatan khusus', s.notes))),
-        h('section', { class: 'card' }, h('div', { class: 'card-title' }, h('h2', {}, 'Orang tua/wali')),
+        h('section', { class: 'card portal-section', id: 'detail-wali' }, h('div', { class: 'card-title' }, h('h2', {}, 'Orang tua/wali')),
           h('div', { class: 'kv' },
             kv('Nama', s.guardian_name),
             kv('Hubungan', s.guardian_relationship),
             h('div', {}, h('span', { class: 'muted' }, 'Nomor HP'), h('b', {}, phoneNode(s.guardian_phone))),
             ...(s.siblings.length ? [h('div', {}, h('span', { class: 'muted' }, 'Saudara'),
               h('b', {}, s.siblings.map((x, i) => [i ? ', ' : '', h('a', { class: 'link', href: `#/students/${x.id}` }, x.full_name)])))] : []))),
-        h('section', { class: 'card' }, h('div', { class: 'card-title' }, h('h2', {}, 'Halaqah saat ini')),
+        h('section', { class: 'card portal-section', id: 'detail-halaqah' }, h('div', { class: 'card-title' }, h('h2', {}, 'Halaqah saat ini')),
           s.group_id
             ? h('div', { class: 'kv' },
               h('div', {}, h('span', { class: 'muted' }, 'Kelompok'), h('b', {}, h('a', { class: 'link', href: `#/groups/${s.group_id}` }, s.group_name))),
@@ -135,7 +141,7 @@ export async function renderDetail(view, { param, navigate }) {
             : h('p', { class: 'muted' }, 'Belum ditempatkan di halaqah.')),
         can('memorization:read') ? memorizationCard(s.id) : null,
         can('attendance:read') ? attendanceCard(s.id) : null,
-        h('section', { class: 'card' }, h('div', { class: 'card-title' }, h('h2', {}, 'Riwayat penempatan')),
+        h('section', { class: 'card portal-section', id: 'detail-riwayat' }, h('div', { class: 'card-title' }, h('h2', {}, 'Riwayat penempatan')),
           s.assignment_history.length
             ? h('div', { class: 'kv' }, s.assignment_history.map((a) => h('div', {},
               h('span', {}, a.group_name || 'Halaqah dihapus'),

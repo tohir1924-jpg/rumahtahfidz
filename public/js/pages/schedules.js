@@ -38,7 +38,7 @@ async function openScheduleForm({ schedule, onDone }) {
     const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, schedule ? 'Simpan perubahan' : 'Tambah jadwal');
     const form = h('form', { class: 'form', novalidate: true },
       Object.values(f).map((x) => x.el), h('label', { class: 'check' }, active, 'Jadwal aktif'), formError,
-      h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), submit));
+      h('div', { class: 'modal-actions sticky' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), submit));
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       formError.textContent = '';

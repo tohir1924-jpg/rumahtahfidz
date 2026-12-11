@@ -39,7 +39,13 @@ function askReason(count) {
 export async function render(view) {
   const canWrite = can('attendance:write');
   const today = todayJakarta();
-  const q = { tab: 'catat', groupId: '', date: today, scheduleId: '' };
+  const params = new URLSearchParams(location.hash.split('?')[1] || '');
+  const q = {
+    tab: 'catat',
+    groupId: /^\d+$/.test(params.get('group_id') || '') ? params.get('group_id') : '',
+    date: /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') || '') ? params.get('date') : today,
+    scheduleId: '',
+  };
   let groups = [];
   let sheet = null;
   let choices = new Map(); // student_id -> { status, note }

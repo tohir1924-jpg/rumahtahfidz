@@ -27,7 +27,7 @@ async function openTeacherForm({ teacher, onDone }) {
     const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, teacher ? 'Simpan perubahan' : 'Tambah pengajar');
     const form = h('form', { class: 'form', novalidate: true },
       Object.values(f).map((x) => x.el), h('label', { class: 'check' }, active, 'Pengajar aktif'), formError,
-      h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), submit));
+      h('div', { class: 'modal-actions sticky' }, h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), submit));
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       formError.textContent = '';

@@ -1,9 +1,10 @@
 // Portal wali (guardian): HANYA BACA. Ringkasan semua anak, lalu rincian per anak
-// (jadwal, presensi, hafalan, mengaji) dari /api/portal/*. Gerbang modul mengikuti izin portal:*:read.
+// (jadwal, absensi, hafalan, mengaji) dari /api/portal/*. Gerbang modul mengikuti izin portal:*:read.
 import { api } from '../api.js';
 import { can } from '../store.js';
 import { h, mount, badge, skeletonRows, emptyState, errorState, latest } from '../ui.js';
-import { fmtDate, fmtNumber, STATUS_LABEL } from '../format.js';
+import { fmtDate, fmtNumber, todayJakarta, STATUS_LABEL } from '../format.js';
+import { targetText, PERIOD_LABEL } from './targets.js';
 
 const DAYS = ['', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Ahad'];
 const STATUS_KIND = { hadir: 'badge-ok', terlambat: 'badge-info', izin: 'badge-info', sakit: 'badge-warn', alpa: 'badge-off' };
@@ -18,7 +19,7 @@ const table = (heads, rows) => h('div', { class: 'table-wrap' }, h('table', { cl
   h('tbody', {}, rows.map((r) => h('tr', {}, r.map((c, i) => h('td', { 'data-label': heads[i] }, c)))))));
 
 function schedulesCard(list) {
-  return h('section', { class: 'card' },
+  return h('section', { class: 'card portal-section', id: 'portal-jadwal' },
     h('div', { class: 'card-title' }, h('h3', {}, 'Jadwal halaqah')),
     list.length
       ? h('div', { class: 'kv' }, list.map((s) => h('div', {},
@@ -29,8 +30,8 @@ function schedulesCard(list) {
 
 function attendanceCard(d) {
   const s = d.summary;
-  return h('section', { class: 'card' },
-    h('div', { class: 'card-title' }, h('h3', {}, 'Presensi')),
+  return h('section', { class: 'card portal-section', id: 'portal-absensi' },
+    h('div', { class: 'card-title' }, h('h3', {}, 'Absensi')),
     h('div', { class: 'stat-grid' },
       stat('Hadir', fmtNumber(s.hadir), s.terlambat ? `${s.terlambat} terlambat` : null),
       stat('Izin', fmtNumber(s.izin)),
@@ -39,12 +40,12 @@ function attendanceCard(d) {
       stat('Persentase kehadiran', pct(s.present_percent))),
     d.items.length
       ? table(['Tanggal', 'Status', 'Halaqah', 'Catatan'], d.items.slice(0, 12).map((r) => [fmtDate(r.session_date), statusBadge(r.status), r.group_name, r.note || '—']))
-      : emptyState('Belum ada presensi', 'Belum ada catatan presensi untuk anak Anda.'));
+      : emptyState('Belum ada absensi', 'Belum ada catatan absensi untuk anak Anda.'));
 }
 
 function memorizationCard(m) {
   const mem = m.memorized;
-  return h('section', { class: 'card' },
+  return h('section', { class: 'card portal-section', id: 'portal-hafalan' },
     h('div', { class: 'card-title' }, h('h3', {}, 'Hafalan')),
     h('div', { class: 'stat-grid' },
       stat('Total hafalan', `${fmtNumber(mem.ayat)} ayat`, `${pct(mem.percent_of_quran)} Al-Qur'an`),
@@ -60,7 +61,7 @@ function memorizationCard(m) {
 
 function ummiCard(u) {
   const cur = u.progress?.current;
-  return h('section', { class: 'card' },
+  return h('section', { class: 'card portal-section', id: 'portal-mengaji' },
     h('div', { class: 'card-title' }, h('h3', {}, 'Mengaji (Ummi)')),
     cur
       ? h('div', { class: 'stat-grid' }, stat('Level saat ini', cur.label), stat('Progres level', pct(cur.percent)))
@@ -74,12 +75,50 @@ function ummiCard(u) {
       : null);
 }
 
+// Ringkasan "hari ini" dari data yang sudah dimuat: kehadiran hari ini, setoran
+// terakhir (hafalan/mengaji), target aktif berikutnya, dan catatan terakhir.
+function todayCard({ att, mem, ummi }) {
+  const today = todayJakarta();
+  const todayAtt = att?.items.find((r) => r.session_date === today);
+  const lastMem = mem?.last_ziyadah
+    ? { date: mem.last_ziyadah.record_date, text: `${mem.last_ziyadah.surah_name} ${mem.last_ziyadah.ayah_start}–${mem.last_ziyadah.ayah_end}` } : null;
+  const lastUmmi = ummi?.records[0]
+    ? { date: ummi.records[0].record_date, text: `${ummi.records[0].level_label} hlm. ${ummi.records[0].page_start}–${ummi.records[0].page_end}` } : null;
+  const lastSetoran = [lastMem, lastUmmi].filter(Boolean).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const target = mem?.targets.find((t) => t.progress.status === 'berjalan' && !t.progress.met)
+    || mem?.targets.find((t) => t.progress.status === 'berjalan');
+  const lastDates = [att?.items[0]?.session_date, lastMem?.date, lastUmmi?.date].filter(Boolean).sort();
+  const lastUpdated = lastDates[lastDates.length - 1];
+  return h('section', { class: 'card' },
+    h('div', { class: 'card-title' }, h('h3', {}, `Hari ini · ${fmtDate(today)}`),
+      lastUpdated ? h('span', { class: 'muted' }, `Catatan terakhir ${fmtDate(lastUpdated)}`) : null),
+    h('div', { class: 'today-grid' },
+      stat('Kehadiran hari ini', todayAtt ? (STATUS_LABEL[todayAtt.status] || todayAtt.status) : 'Belum tercatat',
+        todayAtt?.group_name || 'Absensi hari ini belum diisi ustaz/ustazah'),
+      stat('Setoran terakhir', lastSetoran ? lastSetoran.text : '—', lastSetoran ? fmtDate(lastSetoran.date) : 'Belum ada setoran'),
+      stat('Target berikutnya', target ? targetText(target) : '—',
+        target ? `Target ${PERIOD_LABEL[target.period_type].toLowerCase()} · capaian ${pct(target.progress.percent)}` : 'Belum ada target aktif'),
+      stat('Level mengaji', ummi?.progress?.current ? ummi.progress.current.label : '—',
+        ummi?.progress?.current ? `Progres ${pct(ummi.progress.current.percent)}` : 'Belum ada setoran mengaji')));
+}
+
 async function loadDetail(id) {
-  const parts = [schedulesCard((await api('GET', `/portal/children/${id}`)).schedules)];
-  if (can('portal:attendance:read')) parts.push(attendanceCard(await api('GET', `/portal/children/${id}/attendance`)));
-  if (can('portal:memorization:read')) parts.push(memorizationCard(await api('GET', `/portal/children/${id}/memorization`)));
-  if (can('portal:ummi:read')) parts.push(ummiCard(await api('GET', `/portal/children/${id}/ummi`)));
-  return h('div', { class: 'stack mt' }, parts);
+  const childData = await api('GET', `/portal/children/${id}`);
+  const att = can('portal:attendance:read') ? await api('GET', `/portal/children/${id}/attendance`) : null;
+  const mem = can('portal:memorization:read') ? await api('GET', `/portal/children/${id}/memorization`) : null;
+  const ummi = can('portal:ummi:read') ? await api('GET', `/portal/children/${id}/ummi`) : null;
+  const sections = [
+    ['Jadwal', 'portal-jadwal', schedulesCard(childData.schedules)],
+    att ? ['Absensi', 'portal-absensi', attendanceCard(att)] : null,
+    mem ? ['Hafalan', 'portal-hafalan', memorizationCard(mem)] : null,
+    ummi ? ['Mengaji', 'portal-mengaji', ummiCard(ummi)] : null,
+  ].filter(Boolean);
+  const nav = h('nav', { class: 'section-nav', 'aria-label': 'Lompat ke bagian' },
+    sections.map(([label, id]) => h('button', {
+      class: 'chip', type: 'button',
+      onclick: () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+    }, label)));
+  return h('div', { class: 'stack mt' }, todayCard({ att, mem, ummi }), nav, sections.map(([, , node]) => node));
 }
 
 function summaryCard(c) {
@@ -87,7 +126,7 @@ function summaryCard(c) {
     h('div', { class: 'title-row' }, h('h2', {}, c.full_name), badge(`NIS ${c.nis}`, 'badge-info')),
     h('p', { class: 'muted' }, [c.group_name ? `Halaqah ${c.group_name}` : 'Belum masuk halaqah', c.teacher_name || null].filter(Boolean).join(' · ')),
     h('div', { class: 'stat-grid' },
-      stat('Kehadiran', pct(c.attendance.present_percent), c.attendance.total ? `${c.attendance.present} dari ${c.attendance.total} sesi` : 'Belum ada presensi'),
+      stat('Kehadiran', pct(c.attendance.present_percent), c.attendance.total ? `${c.attendance.present} dari ${c.attendance.total} sesi` : 'Belum ada absensi'),
       stat('Hafalan', `${fmtNumber(c.memorized.ayat)} ayat`, `${fmtNumber(c.memorized.juz)} juz · ${c.memorized.surah_complete} surah tuntas`),
       stat('Mengaji', c.ummi ? c.ummi.level_label : '—', c.ummi ? pct(c.ummi.percent) : 'Belum ada setoran')));
 }
@@ -99,7 +138,7 @@ export async function render(view) {
   const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Pilih anak' });
   const body = h('div', {});
   view.append(
-    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Portal Wali'), h('p', { class: 'muted' }, 'Presensi dan perkembangan hafalan anak Anda.')),),
+    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Portal Wali'), h('p', { class: 'muted' }, 'Absensi dan perkembangan hafalan anak Anda.')),),
     chips, body);
 
   function drawChips() {

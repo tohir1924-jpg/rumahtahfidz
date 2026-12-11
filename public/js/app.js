@@ -2,13 +2,12 @@
 import { api, ApiError } from './api.js';
 import { state, setSession, clearSession } from './store.js';
 import { PAGES, parseRoute } from './pages.js';
-import { visibleNav, defaultPath } from './nav.js';
+import { visibleNav, bottomNav, defaultPath } from './nav.js';
 import { h, icon, toast, field, withBusy, skeletonRows, errorState, openModal, hasUnsaved, confirmUnsavedLeave, setUnsavedGuard } from './ui.js';
 import { ROLE_LABEL } from './format.js';
 
 const root = document.getElementById('app');
 let renderToken = 0; // mencegah halaman lama menimpa halaman baru bila respons datang terlambat
-const BOTTOM_SLOTS = 4; // sisanya masuk ke menu "Menu"
 
 const brand = () => h('div', { class: 'brand' }, h('span', { class: 'brand-logo' }, icon('book', 20)), 'Rumah Tahfidz');
 
@@ -36,9 +35,9 @@ function authShell(formNode) {
         h('div', {}, h('div', {}, 'Rumah Tahfidz'), h('div', { class: 'brand-sub' }, 'Sistem Administrasi Hafalan'))),
       h('div', { class: 'auth-pitch' },
         h('h2', { class: 'auth-headline' }, 'Catat setiap setoran.', h('br'), 'Jaga setiap hafalan.'),
-        h('p', { class: 'auth-lead' }, "Presensi, setoran ziyadah, murajaah, dan tasmi' santri tercatat rapi dalam satu tempat — siap dipakai saat rapat evaluasi bulanan."),
+        h('p', { class: 'auth-lead' }, "Absensi, setoran ziyadah, murajaah, dan tasmi' santri tercatat rapi dalam satu tempat — siap dipakai saat rapat evaluasi bulanan."),
         h('ul', { class: 'auth-features' },
-          h('li', {}, 'Presensi harian per halaqah'),
+          h('li', {}, 'Absensi harian per halaqah'),
           h('li', {}, "Setoran ziyadah, murajaah, dan tasmi'"),
           h('li', {}, 'Laporan capaian untuk ustaz dan wali santri'))),
       h('div', { class: 'auth-foot' },
@@ -131,10 +130,15 @@ function renderShell(base) {
     h('span', { class: 'page-title' }, page.title),
     h('button', { class: 'avatar avatar-btn', type: 'button', 'aria-label': 'Buka menu akun', onclick: () => openMenu(items, base) }, initials(state.user.full_name)));
 
-  // Empat menu pertama di bar bawah; tombol kelima ("Lainnya") memuat menu sisanya dan tombol Keluar
+  // Bottom nav sadar peran; "Lainnya" hanya bila ada menu sisa (wali tidak membutuhkannya).
+  const { primary, overflow } = state.user.must_change_password
+    ? { primary: items, overflow: [] }
+    : bottomNav(state.user.role, state.permissions);
   const bottom = h('nav', { class: 'bottomnav', 'aria-label': 'Menu utama' },
-    items.slice(0, BOTTOM_SLOTS).map((n) => navLink(n, base)),
-    h('button', { type: 'button', onclick: () => openMenu(items, base) }, icon('menu'), 'Lainnya'));
+    primary.map((n) => navLink(n, base)),
+    overflow.length
+      ? h('button', { type: 'button', 'aria-current': overflow.some((n) => n.path === base) ? 'page' : null, onclick: () => openMenu(overflow, base) }, icon('menu'), 'Lainnya')
+      : null);
 
   root.replaceChildren(h('div', { class: 'shell' }, sidebar, h('div', { class: 'main-col' }, topbar, content)), bottom);
   document.title = `${page.title} · Rumah Tahfidz`;
