@@ -5,6 +5,32 @@ import { h, icon, mount, badge, confirmDialog, errorState, openModal, toast, wit
 import { fmtDate, todayJakarta, STATUS_LABEL as ATT_LABEL } from '../format.js';
 import { STATUS_BADGE, STATUS_LABEL, openStudentForm } from './student-form.js';
 import { progressView, targetText, PERIOD_LABEL } from './targets.js';
+import { identity } from '../identity.js';
+import { normalizeWaNumber, buildWaReportMessage, waMeUrl } from '../wa-report.js';
+
+// Pratinjau pesan WA yang bisa disunting sebelum membuka WhatsApp, agar
+// pengirim memeriksa isi laporan anak ini sebelum terkirim ke wali.
+async function openWaReport(student) {
+  const [progress, attendance] = await Promise.all([
+    can('memorization:read') ? api('GET', `/progress/students/${student.id}`).catch(() => null) : null,
+    can('attendance:read') ? api('GET', `/attendance/students/${student.id}?limit=8`).catch(() => null) : null,
+  ]);
+  const message = buildWaReportMessage({ student, institutionName: identity.name, progress, attendance });
+  openModal('Kirim laporan ke WA wali', ({ close }) => {
+    const area = h('textarea', { class: 'input wa-message', rows: 14, maxlength: 4000, 'aria-label': 'Isi pesan WhatsApp' }, message);
+    const open = h('a', {
+      class: 'btn btn-primary', target: '_blank', rel: 'noopener noreferrer',
+      href: waMeUrl(student.guardian_phone, message),
+    }, 'Buka WhatsApp');
+    area.addEventListener('input', () => { open.href = waMeUrl(student.guardian_phone, area.value); });
+    open.addEventListener('click', () => close());
+    return h('div', { class: 'form' },
+      h('p', { class: 'muted' }, `Pesan akan dibuka di WhatsApp untuk nomor wali ${student.guardian_name || ''} (${student.guardian_phone}). Periksa dan sunting isinya bila perlu, lalu tekan kirim di WhatsApp.`),
+      area,
+      h('div', { class: 'modal-actions' },
+        h('button', { class: 'btn btn-secondary', type: 'button', onclick: close }, 'Batal'), open));
+  }, { guardDirty: false });
+}
 
 const GENDER = { L: 'Laki-laki', P: 'Perempuan' };
 function memorizationCard(studentId) {
@@ -103,7 +129,14 @@ export async function renderDetail(view, { param, navigate }) {
         h('div', {},
           h('div', { class: 'title-row' }, h('h1', {}, s.full_name), badge(STATUS_LABEL[s.status], STATUS_BADGE[s.status])),
           h('p', { class: 'muted' }, `NIS ${s.nis}`)),
-        (canWrite || can('reports:export')) ? h('div', { class: 'page-actions' },
+        (canWrite || can('reports:export') || can('memorization:read') || can('attendance:read')) ? h('div', { class: 'page-actions' },
+          (can('memorization:read') || can('attendance:read')) ? (() => {
+            const valid = !!normalizeWaNumber(s.guardian_phone);
+            const reason = s.guardian_phone ? 'Nomor HP wali tidak valid untuk WhatsApp; perbaiki di data santri.' : 'Nomor HP wali belum diisi; lengkapi di data santri untuk mengirim laporan via WA.';
+            return h('span', { class: 'action-with-reason' },
+              h('button', { class: 'btn btn-secondary btn-sm', type: 'button', 'data-action': 'wa-wali', disabled: !valid, title: valid ? '' : reason, onclick: async (e) => { try { await withBusy(e.currentTarget, () => openWaReport(s)); } catch (err) { toast(err.message, 'error'); } } }, 'Kirim ke WA Wali'),
+              valid ? null : h('span', { class: 'export-reason' }, reason));
+          })() : null,
           can('reports:export') ? h('button', { class: 'btn btn-secondary btn-sm', type: 'button', 'data-action': 'rapor', onclick: async (e) => { try { await withBusy(e.currentTarget, () => apiDownload(`/reports/students/${s.id}?format=pdf&from=${todayJakarta().slice(0, 7)}-01`, 'rapor.pdf')); } catch (err) { toast(err.message, 'error'); } } }, icon('download', 16), 'Unduh rapor') : null,
           canWrite ? [
 

@@ -102,6 +102,20 @@ function todayCard({ att, mem, ummi }) {
         ummi?.progress?.current ? `Progres ${pct(ummi.progress.current.percent)}` : 'Belum ada setoran mengaji')));
 }
 
+// Penjelasan privasi untuk wali. DRAF: perlu ditinjau yayasan sebelum
+// dianggap kebijakan resmi; isinya hanya menjelaskan perilaku aplikasi.
+function privacyCard() {
+  return h('section', { class: 'card portal-section', id: 'portal-privasi' },
+    h('div', { class: 'card-title' }, h('h3', {}, 'Privasi data anak Anda')),
+    h('p', { class: 'muted' }, 'Draf penjelasan — menunggu peninjauan yayasan.'),
+    h('ul', { class: 'privacy-list' },
+      h('li', {}, 'Portal ini hanya menampilkan data anak yang ditautkan ke akun Anda: jadwal halaqah, absensi, hafalan, dan mengaji. Wali lain tidak dapat melihat data anak Anda.'),
+      h('li', {}, 'Data dicatat oleh ustaz/ustazah dan administrator yayasan untuk keperluan pembelajaran dan laporan perkembangan.'),
+      h('li', {}, 'Laporan yang dikirim ke WhatsApp wali hanya berisi ringkasan perkembangan anak Anda dan dikirim setelah diperiksa pengirimnya.'),
+      h('li', {}, 'Berkas ekspor (Excel/PDF) berisi data santri; mohon simpan dan bagikan dengan hati-hati, hanya kepada pihak yang berkepentingan.'),
+      h('li', {}, 'Bila ada data yang keliru atau Anda ingin menanyakan penggunaan data anak Anda, hubungi administrator yayasan.')));
+}
+
 async function loadDetail(id) {
   const childData = await api('GET', `/portal/children/${id}`);
   const att = can('portal:attendance:read') ? await api('GET', `/portal/children/${id}/attendance`) : null;
@@ -112,6 +126,7 @@ async function loadDetail(id) {
     att ? ['Absensi', 'portal-absensi', attendanceCard(att)] : null,
     mem ? ['Hafalan', 'portal-hafalan', memorizationCard(mem)] : null,
     ummi ? ['Mengaji', 'portal-mengaji', ummiCard(ummi)] : null,
+    ['Privasi', 'portal-privasi', privacyCard()],
   ].filter(Boolean);
   const nav = h('nav', { class: 'section-nav', 'aria-label': 'Lompat ke bagian' },
     sections.map(([label, id]) => h('button', {

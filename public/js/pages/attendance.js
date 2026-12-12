@@ -3,7 +3,7 @@
 import { api, ApiError } from '../api.js';
 import { can } from '../store.js';
 import { h, icon, mount, latest, skeletonRows, emptyState, errorState, openModal, confirmDialog, toast, withBusy, pager, setUnsavedGuard, confirmUnsavedLeave } from '../ui.js';
-import { fmtDate, todayJakarta, STATUS_LABEL } from '../format.js';
+import { fmtDate, todayJakarta, STATUS_LABEL, matchesSearch } from '../format.js';
 
 export const STATUS_ORDER = ['hadir', 'izin', 'sakit', 'alpa', 'terlambat'];
 const SHORT = { hadir: 'Hadir', izin: 'Izin', sakit: 'Sakit', alpa: 'Alpa', terlambat: 'Telat' };
@@ -182,13 +182,29 @@ export async function render(view) {
     const notesIn = h('input', { class: 'input', maxlength: 500, placeholder: 'Catatan sesi (opsional)', 'aria-label': 'Catatan sesi', value: notes, disabled: readOnly });
     notesIn.addEventListener('input', () => { notes = notesIn.value; });
 
+    // Pencarian nama/NIS di lembar absensi (halaqah besar): menyembunyikan
+    // baris yang tidak cocok tanpa mengubah pilihan yang sudah dibuat.
+    const searchCount = h('span', { class: 'muted', 'aria-live': 'polite' });
+    const searchIn = h('input', { class: 'input', type: 'search', placeholder: 'Cari nama atau NIS santri…', 'aria-label': 'Cari nama atau NIS santri' });
+    searchIn.addEventListener('input', () => {
+      let shown = 0;
+      for (const st of sheet.students) {
+        const match = matchesSearch(searchIn.value, st.full_name, st.nis);
+        rowRefs.get(st.id).row.hidden = !match;
+        if (match) shown += 1;
+      }
+      searchCount.textContent = searchIn.value.trim() ? `${shown} dari ${sheet.students.length} santri` : '';
+    });
+
     mount(host,
       sheet.session ? h('div', { class: 'notice' }, 'Absensi sesi ini sudah tersimpan. Mengubah status yang sudah tersimpan dicatat sebagai koreksi beserta alasannya.') : null,
       sheet.future ? h('div', { class: 'notice warn' }, 'Tanggal ini belum tiba, absensi belum dapat dicatat.') : null,
       !canWrite ? h('div', { class: 'notice' }, 'Anda hanya dapat melihat absensi.') : null,
       h('div', { class: 'card' },
         h('div', { class: 'card-title' }, h('h2', {}, sheet.group.name), allBtn),
-        summary, list,
+        summary,
+        h('div', { class: 'att-search' }, searchIn, searchCount),
+        list,
         h('div', { class: 'att-controls mt' }, topicIn, notesIn)),
       readOnly ? null : h('div', { class: 'savebar' }, barText, saveBtn));
     sync();

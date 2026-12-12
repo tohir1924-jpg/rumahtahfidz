@@ -144,7 +144,8 @@ function renderShell(base) {
       ? h('button', { type: 'button', 'aria-current': overflow.some((n) => n.path === base) ? 'page' : null, onclick: () => openMenu(overflow, base) }, icon('menu'), 'Lainnya')
       : null);
 
-  root.replaceChildren(h('div', { class: 'shell' }, sidebar, h('div', { class: 'main-col' }, topbar, content)), bottom);
+  const skip = h('a', { class: 'skip-link', href: '#view', onclick: (e) => { e.preventDefault(); content.focus(); } }, 'Lewati ke konten utama');
+  root.replaceChildren(skip, h('div', { class: 'shell' }, sidebar, h('div', { class: 'main-col' }, topbar, content)), bottom);
   applyIdentity(page.title);
   return content;
 }

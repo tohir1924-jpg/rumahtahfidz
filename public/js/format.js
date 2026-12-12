@@ -25,3 +25,12 @@ export function fmtDateTime(iso) {
 }
 
 export const fmtNumber = (n) => new Intl.NumberFormat('id-ID').format(n);
+
+// Pencarian teks sederhana (nama/NIS): semua kata kueri harus cocok di salah
+// satu field, tanpa peka huruf besar/kecil. Kueri kosong cocok dengan semua.
+export function matchesSearch(query, ...fields) {
+  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const haystack = fields.filter(Boolean).join(' ').toLowerCase();
+  return words.every((w) => haystack.includes(w));
+}
