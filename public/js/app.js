@@ -5,11 +5,16 @@ import { PAGES, parseRoute } from './pages.js';
 import { visibleNav, bottomNav, defaultPath } from './nav.js';
 import { h, icon, toast, field, withBusy, skeletonRows, errorState, openModal, hasUnsaved, confirmUnsavedLeave, setUnsavedGuard } from './ui.js';
 import { ROLE_LABEL } from './format.js';
+import { identity, loadIdentity, applyIdentity } from './identity.js';
 
 const root = document.getElementById('app');
 let renderToken = 0; // mencegah halaman lama menimpa halaman baru bila respons datang terlambat
 
-const brand = () => h('div', { class: 'brand' }, h('span', { class: 'brand-logo' }, icon('book', 20)), 'Rumah Tahfidz');
+const logoImg = () => h('img', { class: 'brand-logo-img', src: identity.logo, alt: '' });
+const brand = () => h('div', { class: 'brand' },
+  h('span', { class: 'brand-logo', 'data-identity-logo': '', 'data-fallback': 'icon' }, identity.logo ? logoImg() : icon('book', 20)),
+  h('span', { 'data-identity-name': '' }, identity.name));
+const authMarkSpan = () => h('span', { class: 'auth-mark', 'data-identity-logo': '', 'data-fallback': 'RT' }, identity.logo ? logoImg() : 'RT');
 
 // Inisial untuk avatar (mis. "Ahmad Fauzi" -> "AF")
 function initials(name) {
@@ -31,8 +36,8 @@ function authShell(formNode) {
   return h('div', { class: 'auth-split' },
     h('aside', { class: 'auth-brand' },
       h('div', { class: 'brand' },
-        h('span', { class: 'auth-mark' }, 'RT'),
-        h('div', {}, h('div', {}, 'Rumah Tahfidz'), h('div', { class: 'brand-sub' }, 'Sistem Administrasi Hafalan'))),
+        authMarkSpan(),
+        h('div', {}, h('div', { 'data-identity-name': '' }, identity.name), h('div', { class: 'brand-sub', 'data-identity-tagline': '' }, identity.tagline))),
       h('div', { class: 'auth-pitch' },
         h('h2', { class: 'auth-headline' }, 'Mengelola hafalan santri dengan tertib dan amanah'),
         h('ul', { class: 'auth-features' },
@@ -45,7 +50,7 @@ function authShell(formNode) {
     h('main', { class: 'auth-panel' }, formNode));
 }
 
-const authMark = () => h('div', { class: 'auth-mark-mobile' }, h('span', { class: 'auth-mark' }, 'RT'), 'Rumah Tahfidz');
+const authMark = () => h('div', { class: 'auth-mark-mobile' }, authMarkSpan(), h('span', { 'data-identity-name': '' }, identity.name));
 
 function currentPath() {
   const p = location.hash.replace(/^#/, '') || '/';
@@ -140,7 +145,7 @@ function renderShell(base) {
       : null);
 
   root.replaceChildren(h('div', { class: 'shell' }, sidebar, h('div', { class: 'main-col' }, topbar, content)), bottom);
-  document.title = `${page.title} · Rumah Tahfidz`;
+  applyIdentity(page.title);
   return content;
 }
 
@@ -203,7 +208,9 @@ window.addEventListener('auth:expired', () => {
 
 /* ---------- Start ---------- */
 (async () => {
+  applyIdentity(); // dari cache/bawaan, sebelum render pertama
   root.replaceChildren(authShell(h('div', { class: 'auth-form' }, authMark(), skeletonRows(2))));
+  loadIdentity(); // perbarui dari server tanpa menahan render
   try {
     await refreshSession();
   } catch (err) {

@@ -255,3 +255,10 @@ textarea.input { min-height: 84px; resize: vertical; }
 .section-nav button { min-height: 44px; }
 .portal-section { scroll-margin-top: 70px; }
 .export-reason { color: var(--ink-2); font-size: .8125rem; margin-top: 6px; }
+
+/* Pengaturan identitas lembaga */
+.identity-logo-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.identity-logo-preview { width: 72px; height: 72px; flex: none; border-radius: 18px 18px 18px 6px; background: linear-gradient(145deg, var(--gold-pale), var(--gold)); color: var(--em-900); display: grid; place-items: center; font-weight: 800; box-shadow: inset 0 0 0 1px rgba(122,90,30,.4); overflow: hidden; }
+.identity-logo-preview:has(.brand-logo-img) { background: var(--card); padding: 4px; }
+.identity-logo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.identity-logo-actions .btn { min-height: 44px; }
