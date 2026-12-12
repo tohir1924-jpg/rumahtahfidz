@@ -105,6 +105,9 @@ export function openModal(title, build, { guardDirty = true } = {}) {
   dialog.addEventListener('click', (e) => { if (e.target === dialog) requestClose(); });
   document.body.append(dialog);
   dialog.showModal();
+  // Fokus awal ke field/tombol pertama di isi modal (bukan tombol tutup),
+  // agar pengguna keyboard langsung berada di formulir.
+  dialog.querySelector('.modal-body input:not([type="hidden"]), .modal-body select, .modal-body textarea, .modal-body button, .modal-body a[href]')?.focus();
   return { dialog, close, requestClose };
 }
 
@@ -130,7 +133,7 @@ export function field({ label, name, type = 'text', required = false, value = ''
       ? h('textarea', { id, name, class: 'input', rows: 3, maxlength, placeholder, disabled }, value)
       : h('input', { id, name, type, class: 'input', required, autocomplete, maxlength, placeholder, value, disabled });
   const err = h('div', { class: 'field-error', id: `${id}-err`, role: 'alert' });
-  input.setAttribute('aria-describedby', `${id}-err`);
+  input.setAttribute('aria-describedby', hint ? `${id}-hint ${id}-err` : `${id}-err`);
   // Password selalu mulai tersembunyi; tombol Lihat/Sembunyi (+ Salin bila diminta) di dalam kotak.
   let control = input;
   if (type === 'password' && !options) {
@@ -158,7 +161,7 @@ export function field({ label, name, type = 'text', required = false, value = ''
   const el = h('div', { class: 'field' },
     h('label', { for: id }, label, required ? h('span', { class: 'req' }, ' *') : null),
     control,
-    hint ? h('div', { class: 'hint' }, hint) : null,
+    hint ? h('div', { class: 'hint', id: `${id}-hint` }, hint) : null,
     err);
   return {
     el, input,
