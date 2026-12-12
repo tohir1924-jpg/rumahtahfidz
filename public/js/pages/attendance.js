@@ -134,16 +134,39 @@ export async function render(view) {
       const cur = choices.get(s.id) || { status: null, note: '' };
       const row = h('li', { class: 'att-row', 'data-student': String(s.id) });
       const note = h('input', { class: 'input', maxlength: 255, placeholder: 'Catatan (opsional)', 'aria-label': `Catatan untuk ${s.full_name}`, value: cur.note || '', disabled: readOnly });
-      note.addEventListener('input', () => { choices.set(s.id, { status: choices.get(s.id)?.status || null, note: note.value }); sync(); });
+      // Kolom catatan tersembunyi; dibuka lewat tombol aksi. Catatan terisi tetap
+      // terlihat sebagai pratinjau + tombol "Ubah catatan" agar tidak hilang dari pandangan.
+      const noteWrap = h('div', { class: 'att-note', hidden: true }, note);
+      const notePreview = h('p', { class: 'att-note-preview' });
+      const noteBtn = h('button', { class: 'btn btn-ghost btn-sm att-note-btn', type: 'button', 'aria-expanded': 'false' });
+      let noteOpen = false;
+      const refreshNote = () => {
+        const has = note.value.trim().length > 0;
+        noteBtn.textContent = noteOpen ? 'Sembunyikan catatan' : has ? (readOnly ? 'Lihat catatan' : 'Ubah catatan') : 'Tambah catatan';
+        noteBtn.hidden = readOnly && !has;
+        notePreview.hidden = noteOpen || !has;
+        notePreview.textContent = has ? `Catatan: ${note.value}` : '';
+      };
+      noteBtn.addEventListener('click', () => {
+        noteOpen = !noteOpen;
+        noteWrap.hidden = !noteOpen;
+        noteBtn.setAttribute('aria-expanded', String(noteOpen));
+        refreshNote();
+        if (noteOpen) note.focus();
+      });
+      note.addEventListener('input', () => { choices.set(s.id, { status: choices.get(s.id)?.status || null, note: note.value }); refreshNote(); sync(); });
       const btns = STATUS_ORDER.map((st) => h('button', {
         class: `stbtn s-${st}`, type: 'button', 'data-status': st, 'aria-pressed': 'false', disabled: readOnly,
         onclick: () => { const now = choices.get(s.id); choices.set(s.id, { status: now?.status === st ? null : st, note: note.value }); sync(); },
       }, SHORT[st]));
       rowRefs.set(s.id, { row, btns });
+      refreshNote();
       row.append(
-        h('div', { class: 'who' }, h('b', {}, s.full_name), h('span', { class: 'muted' }, `NIS ${s.nis}`)),
+        h('div', { class: 'att-head' },
+          h('div', { class: 'who' }, h('b', {}, s.full_name), h('span', { class: 'muted' }, `NIS ${s.nis}`)),
+          noteBtn),
         h('div', { class: 'stbtns', role: 'group', 'aria-label': `Status ${s.full_name}` }, btns),
-        h('div', { class: 'att-note' }, note));
+        notePreview, noteWrap);
       return row;
     }));
 

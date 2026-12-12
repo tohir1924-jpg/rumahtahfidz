@@ -171,8 +171,12 @@ textarea.input { min-height: 84px; resize: vertical; }
 .att-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .att-row { border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px; background: var(--card); }
 .att-row.is-set { border-left: 4px solid var(--em-600); }
-.att-row .who { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 8px; }
-.att-row .who b { font-size: 1rem; }
+.att-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.att-row .who { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 1; }
+.att-row .who b { font-size: 1rem; overflow-wrap: anywhere; }
+.att-row .who .muted { flex: none; }
+.att-note-btn { flex: none; min-height: 44px; padding: 6px 10px; white-space: nowrap; }
+.att-note-preview { margin-top: 8px; font-size: .8125rem; color: var(--ink-2); overflow-wrap: anywhere; }
 .stbtns { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .stbtn { min-height: 44px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); font-size: .8rem; font-weight: 600; color: var(--ink-2); cursor: pointer; padding: 2px; }
 .stbtn[aria-pressed="true"] { color: #fff; border-color: transparent; }
@@ -262,3 +266,63 @@ textarea.input { min-height: 84px; resize: vertical; }
 .identity-logo-preview:has(.brand-logo-img) { background: var(--card); padding: 4px; }
 .identity-logo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .identity-logo-actions .btn { min-height: 44px; }
+
+/* Mobile rapi (320/360/390px): tombol tidak menumpuk, tidak ada gulir menyamping.
+   Audit semua halaman: kepala halaman, toolbar, kartu, tabel-kartu, modal, footer lengket. */
+.card-title { flex-wrap: wrap; }
+.btn { text-align: center; }
+img, svg { max-width: 100%; }
+.kv div > :last-child { text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.kv div > :first-child { min-width: 0; }
+@media (max-width: 699px) {
+  .view { padding: 14px 12px calc(92px + env(safe-area-inset-bottom)); }
+  .card { padding: 14px; }
+  /* Kepala halaman: judul di atas, aksi/filter selebar layar tersusun rapi */
+  .page-head { align-items: stretch; }
+  .page-head .page-actions, .page-head .filters { width: 100%; }
+  .page-actions .btn, .quick-actions .btn { flex: 1 1 140px; }
+  .page-head .filters .input { min-width: 0; flex: 1 1 140px; }
+  .page-head .filters .filter-field { flex: 1 1 140px; min-width: 0; }
+  .topbar .page-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bottomnav a, .bottomnav button { min-width: 0; text-align: center; }
+  /* Toolbar pencarian/filter: tiap field selebar barisnya, tidak saling menekan */
+  .toolbar .input, .toolbar .filter-field, .toolbar .check { flex: 1 1 100%; max-width: none; }
+  .toolbar .check { min-height: 44px; }
+  /* Aksi baris tabel-kartu & pager: tombol sama lebar, jarak seragam */
+  .row-actions { gap: 8px; }
+  .row-actions .btn { flex: 1 1 auto; }
+  .row-actions .btn-danger { margin-left: 0; }
+  .pager { flex-wrap: wrap; }
+  .pager .row-actions { flex: 1 1 100%; }
+  /* Modal: aksi selebar layar, sama lebar, tidak meluber */
+  .modal-body { padding: 16px; max-height: 78dvh; }
+  .modal-actions .btn { flex: 1 1 120px; }
+  .pick-list li { flex-wrap: wrap; }
+  .pick-list .btn { flex: none; }
+  /* Jadwal & legenda tidak menekan teks */
+  .sched .time { min-width: 0; }
+  .sched .grow { min-width: 0; flex: 1 1 140px; }
+  .sched .row-actions { flex: 1 1 100%; }
+  .legend { grid-template-columns: 1fr 1fr; }
+  /* Grafik laporan muat tanpa gulir menyamping di 320px */
+  .chart { min-width: 0; }
+  .issue-table th, .issue-table td { padding: 6px; overflow-wrap: anywhere; }
+  /* Statistik & ringkasan portal tetap 2 kolom rapi di 320px */
+  .stat { padding: 12px; }
+  .stat-value { font-size: 1.5rem; }
+  /* Absensi: nama + tombol catatan sejajar; 5 tombol kehadiran sejajar sama lebar */
+  .att-row { padding: 10px; }
+  .stbtns { gap: 4px; }
+  .stbtn { font-size: .75rem; padding: 2px 0; min-height: 44px; }
+  .att-summary .pill { padding: 4px 8px; }
+  .savebar { bottom: calc(66px + env(safe-area-inset-bottom)); padding: 10px 12px; }
+  .savebar .btn { flex: 1 1 auto; }
+  /* Layar masuk & field password di 320px */
+  .auth-panel { padding: 20px 12px; }
+  .auth-form { padding: 22px 18px; }
+  .pw-wrap .input { padding-right: 76px; }
+  .pw-wrap.has-copy .input { padding-right: 132px; }
+  .identity-logo-actions .btn { flex: 1 1 auto; }
+  .section-nav button { flex: 1 1 auto; }
+  .chips .chip { flex: 1 1 auto; }
+}
