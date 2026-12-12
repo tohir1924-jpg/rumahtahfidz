@@ -127,3 +127,7 @@
 .menu-list a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 10px 12px; border-radius: var(--r-sm); color: var(--ink-2); text-decoration: none; font-size: .875rem; font-weight: 400; }
 .menu-list a[aria-current="page"] { background: var(--em-50); color: var(--em-800); font-weight: 600; }
 .user-box-mobile { padding: 12px 0 0; border-top: 1px solid var(--line); }
+
+/* Logo lembaga hasil upload menggantikan lencana bawaan */
+.brand-logo-img { width: 100%; height: 100%; object-fit: contain; border-radius: inherit; display: block; }
+.brand-logo:has(.brand-logo-img), .auth-mark:has(.brand-logo-img) { background: var(--card); padding: 3px; }
